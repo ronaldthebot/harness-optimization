@@ -159,55 +159,62 @@ def coverage(rows: list[dict], edges) -> dict:
     }
 
 
-def build_test(rows: list[dict], edges, rng: random.Random) -> dict[str, dict]:
-    chosen: dict[str, dict] = {}
-    is_large = lambda t: ctx_bucket(t["est_tokens"], edges) == "XL" or t["est_tokens"] >= edges[2]
-    # 1) all >1M matters
-    take(rows, lambda t: t["est_tokens"] > 1_000_000, 999, chosen, rng)
-    # 2) large context band (top quartile / XL), spread across areas
-    take(rows, is_large, TEST_MIN_LARGE, chosen, rng)
-    # 3) rare feature coverage
-    take(rows, lambda t: t["work_type"] == "research", TEST_MIN_RESEARCH, chosen, rng)
-    take(rows, lambda t: t["has_xlsx_deliverable"], TEST_MIN_XLSX_DELIV, chosen, rng)
-    take(rows, lambda t: t["has_pptx_src"], TEST_MIN_PPTX_SRC, chosen, rng)
-    # deliverable-count spread: force in every very-many-deliverable task (11/8/7/6/5),
-    # plus a few 3-4 deliverable tasks.
-    take(rows, lambda t: t["n_deliverables"] >= TEST_FORCE_DELIV_GE, 999, chosen, rng)
-    take(rows, lambda t: t["n_deliverables"] in (3, 4), TEST_MIN_DELIV_3_4, chosen, rng)
-    # 4) really hard: force in the highest-criteria tasks (the global max lives here)
-    take(rows, lambda t: t["n_criteria"] >= TEST_FORCE_CRITERIA_GE, 999, chosen, rng)
-    # 5) >=1 per practice area
-    for area in sorted({t["area"] for t in rows}):
-        if not any(t["area"] == area for t in chosen.values()):
-            take(rows, lambda t, a=area: t["area"] == a, 1, chosen, rng)
-    # 6) fill to TEST_SIZE, jointly tracking area + work_type + criteria-bucket proportions
-    dims = [
+def standard_dims() -> list:
+    """Dimensions tracked toward global proportions by every subset's fill."""
+    return [
         ("area", lambda t: t["area"]),
         ("work_type", lambda t: t["work_type"]),
         ("criteria", lambda t: criteria_bucket(t["n_criteria"])),
         ("xlsx_src", lambda t: t["has_xlsx_src"]),
     ]
-    fill_to_proportions(rows, chosen, TEST_SIZE, rng, dims)
+
+
+def build_subset(pool: list[dict], size: int, rng: random.Random, *,
+                 forces: list, dims: list, area_cover: bool = True) -> dict[str, dict]:
+    """Shared procedure for all splits: forced inclusions + >=1/area + proportional fill.
+
+    `forces` is a list of (predicate, count) applied first (hard extremes + coverage
+    floors); `dims` is passed to `fill_to_proportions` to track global proportions on
+    the remaining slots. test uses strict forces; search/dev use looser ones.
+    """
+    chosen: dict[str, dict] = {}
+    for pred, k in forces:
+        take(pool, pred, k, chosen, rng)
+    if area_cover:
+        for area in sorted({t["area"] for t in pool}):
+            if not any(t["area"] == area for t in chosen.values()):
+                take(pool, lambda t, a=area: t["area"] == a, 1, chosen, rng)
+    fill_to_proportions(pool, chosen, size, rng, dims)
     return chosen
 
 
 def build_dev(search_rows: list[dict], edges, rng: random.Random) -> dict[str, dict]:
-    """One task per practice area (from search), spread across context buckets."""
+    """One task per practice area (from search), balancing work_type, context, criteria.
+
+    Same multi-dimensional balancing procedure as the other splits, applied within the
+    one-task-per-area constraint (the leeway): for each area, pick the task that adds the
+    currently least-represented work_type/context/criteria buckets.
+    """
     by_area: dict[str, list[dict]] = defaultdict(list)
     for t in search_rows:
         by_area[t["area"]].append(t)
     for a in by_area:
         rng.shuffle(by_area[a])
     dev: dict[str, dict] = {}
-    ctx_count: Counter = Counter()
+    have: dict[str, Counter] = {"ctx": Counter(), "wt": Counter(), "cr": Counter()}
+    keyfns = {
+        "ctx": lambda t: ctx_bucket(t["est_tokens"], edges),
+        "wt": lambda t: t["work_type"],
+        "cr": lambda t: criteria_bucket(t["n_criteria"]),
+    }
     for area in sorted(by_area, key=lambda a: rng.random()):
-        # pick the area's task whose context bucket is currently least represented
         t = min(
             by_area[area],
-            key=lambda t: (ctx_count[ctx_bucket(t["est_tokens"], edges)], rng.random()),
+            key=lambda t: (sum(have[d][keyfns[d](t)] for d in have), rng.random()),
         )
         dev[t["id"]] = t
-        ctx_count[ctx_bucket(t["est_tokens"], edges)] += 1
+        for d in have:
+            have[d][keyfns[d](t)] += 1
     return dev
 
 
@@ -225,20 +232,29 @@ def main() -> None:
     edges = ctx_bucket_edges(rows)
     rng = random.Random(SEED)
 
-    # ---- TEST (coverage-forced) ----
-    test_map = build_test(rows, edges, rng)
+    is_large = lambda t: t["est_tokens"] >= edges[2]
+
+    # ---- TEST: strict forces (hard extremes + coverage floors) + proportional fill ----
+    test_forces = [
+        (lambda t: t["est_tokens"] > 1_000_000, 999),                  # the >1M matter
+        (is_large, TEST_MIN_LARGE),                                    # large-context band
+        (lambda t: t["work_type"] == "research", TEST_MIN_RESEARCH),
+        (lambda t: t["has_xlsx_deliverable"], TEST_MIN_XLSX_DELIV),
+        (lambda t: t["has_pptx_src"], TEST_MIN_PPTX_SRC),
+        (lambda t: t["n_deliverables"] >= TEST_FORCE_DELIV_GE, 999),   # 11/8/7/6/5
+        (lambda t: t["n_deliverables"] in (3, 4), TEST_MIN_DELIV_3_4),
+        (lambda t: t["n_criteria"] >= TEST_FORCE_CRITERIA_GE, 999),    # hardest rubrics (max ~194)
+    ]
+    test_map = build_subset(rows, TEST_SIZE, rng, forces=test_forces, dims=standard_dims())
     test_ids = set(test_map)
 
-    # ---- SEARCH (disjoint), with some large + research forced ----
+    # ---- SEARCH (disjoint): same procedure, more leeway (over-weight large, fewer floors) ----
     pool = [t for t in rows if t["id"] not in test_ids]
-    search_map: dict[str, dict] = {}
-    is_large = lambda t: ctx_bucket(t["est_tokens"], edges) == "XL" or t["est_tokens"] >= edges[2]
-    take(pool, is_large, SEARCH_MIN_LARGE, search_map, rng)
-    take(pool, lambda t: t["work_type"] == "research", SEARCH_MIN_RESEARCH, search_map, rng)
-    fill_to_proportions(
-        pool, search_map, SEARCH_SIZE, rng,
-        dims=[("area", lambda t: t["area"]), ("work_type", lambda t: t["work_type"])],
-    )
+    search_forces = [
+        (is_large, SEARCH_MIN_LARGE),                                  # over-weight large (optimization signal)
+        (lambda t: t["work_type"] == "research", SEARCH_MIN_RESEARCH),
+    ]
+    search_map = build_subset(pool, SEARCH_SIZE, rng, forces=search_forces, dims=standard_dims())
     search_rows = list(search_map.values())
 
     # ---- DEV ⊂ SEARCH: one task per practice area, spread across context buckets ----
@@ -256,7 +272,9 @@ def main() -> None:
             "Frozen, coverage-maximizing approximation of Harvey's unpublished split. "
             "test stratified by area and forced to cover context-size buckets (incl. the "
             ">1M-token matter), work_type (incl. research), xlsx/pptx handling, and "
-            "multi-deliverable tasks. search (optimization set) over-weights large tasks. "
+            "multi-deliverable tasks. All splits use the same procedure (forced extremes + "
+            ">=1/area + multi-dimensional proportional fill over area/work_type/criteria/xlsx); "
+            "search (optimization set) uses looser forces and over-weights large tasks. "
             "test disjoint from search; dev ⊂ search (one task per practice area). "
             "Task-id lists below are the reproducibility contract."
         ),
