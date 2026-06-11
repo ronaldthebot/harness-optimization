@@ -167,6 +167,9 @@ def standard_dims() -> list:
         ("work_type", lambda t: t["work_type"]),
         ("criteria", lambda t: criteria_bucket(t["n_criteria"])),
         ("xlsx_src", lambda t: t["has_xlsx_src"]),
+        ("pptx_src", lambda t: t["has_pptx_src"]),
+        ("xlsx_deliv", lambda t: t["has_xlsx_deliverable"]),
+        ("eml", lambda t: t["has_eml"]),
     ]
 
 
