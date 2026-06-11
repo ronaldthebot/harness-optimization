@@ -1,0 +1,129 @@
+# Legal Agent Bench (Meta-Harness × Harvey LAB)
+
+Apply [Meta-Harness](../README.md) to Harvey's **Legal Agent Benchmark (LAB)**: baseline an
+open model in LAB's vanilla harness, compare it against a more sophisticated harness
+(Goose), then optimize the harness with the meta-harness loop.
+
+- **Model under eval:** `deepseek-ai/DeepSeek-V4-Pro` via Hugging Face Inference Providers
+  (OpenAI-compatible router), billed to the `HuggingFaceFW-Dev` org via `X-HF-Bill-To`.
+- **Judge:** LAB's default `claude-sonnet-4-6` (Anthropic API key), all-pass rubric scoring.
+- **Metrics:** criterion pass rate (dense, the optimization target) + all-pass rate (headline).
+- **Proposer (meta-harness):** Claude via the CLI subscription (no API key).
+
+LAB itself is vendored (pinned) under `vendor/harvey-labs/`; we add an HF adapter, host +
+podman execution, a frozen approximate split, a caching judge, a sweep runner, a Goose
+comparison, and the meta-harness optimization loop.
+
+## Setup
+
+```bash
+cd legal_agent_bench
+bash scripts/setup.sh          # clone+pin harvey-labs, create uv (py3.13) env, check pandoc/podman
+```
+
+Put credentials in `../.env` (repo root) or `./.env`:
+
+```
+HF_TOKEN=...            # fine-grained, "Make calls to Inference Providers"
+HF_BILL_TO=HuggingFaceFW-Dev
+ANTHROPIC_API_KEY=...   # judge only
+```
+
+Prerequisites: `pandoc` (required, for `.docx` read + judge scoring). `podman` is optional —
+runs default to it for full isolation, but `--no-sandbox` host mode is faithful for
+everything except container isolation and is the recommended local default over the
+synthetic benchmark data. On macOS the podman `applehv` VM is fragile under concurrent
+container creation (see `FUTURE_WORK.md`); prefer `--no-sandbox`, low `--parallel`, or a
+Linux host for sandboxed sweeps.
+
+## Run one task
+
+```bash
+uv run python run_task.py \
+  --task real-estate/extract-psa-key-terms/scenario-01 \
+  --no-sandbox
+```
+
+Writes `results/<run-id>/{config.json,transcript.jsonl,metrics.json,output/,scores.json}`.
+`scores.json` carries `all_pass`, `n_passed/n_criteria`, and `criterion_pass_rate`.
+
+## Splits
+
+The frozen, committed split (`splits/lab_split.json`) is a seeded approximation of Harvey's
+*unpublished* train/test split over the 1,251 public tasks:
+
+- `test` (100) — held out; proportional-by-area + coverage floors; final reporting only.
+- `search` (200) — meta-harness optimization set; over-weighted toward large tasks.
+- `dev` (24 ⊂ search) — one task per practice area, context-bucket-spread; fast iteration.
+
+The design rationale (why proportional for `test` vs. over-weighted for `search`, the coverage
+floors, context-size-by-tokens, the >1M-token matter, reproducibility) is documented in
+[`splits/README.md`](splits/README.md). Regenerate with `build_profile.py` then
+`build_split.py --force`.
+
+## Baseline sweep
+
+```bash
+uv run python benchmark.py --subset dev  --no-sandbox --parallel 4
+uv run python benchmark.py --subset test --no-sandbox --parallel 4 --group baseline-test
+```
+
+Parallel (joblib), cached by deterministic run-id (interrupted sweeps resume), `tqdm`
+progress. Prints and writes `results/_sweeps/<group>.summary.json` with pooled criterion
+pass rate, macro criterion pass rate, and all-pass rate.
+
+## Comparison harness (Goose)
+
+```bash
+uv run python benchmark_goose.py --subset dev --parallel 3
+```
+
+Drives the **Goose** CLI with the same model (`DeepSeek-V4-Pro:together` via the HF router,
+billed to the org through `OPENAI_CUSTOM_HEADERS=X-HF-Bill-To=...`), the same closed
+workspace + task prompt, and the **same LAB document parser**, then scores with the identical
+LAB judge — so only the scaffolding differs. Requires the Goose CLI on PATH
+(`curl -fsSL https://github.com/block/goose/releases/download/stable/download_cli.sh | CONFIGURE=false bash`).
+
+Illustrative result on an earlier 10-task subset (superseded by the current split):
+**vanilla LAB 72.7% pooled criterion / 10% all-pass vs Goose 46.9% / 0%**. The domain-specific
+LAB harness beats the general agent here; Goose's main failure mode was bailing early without
+producing the required deliverable(s).
+
+## Meta-harness optimization
+
+```bash
+uv run python meta_harness.py --iterations 5 --eval-subset dev --no-sandbox
+```
+
+A Claude **subscription** proposer (no API key) reads run history + trajectories, researches
+best practices online, and writes one candidate harness per iteration (subclass of
+`harness_api.BaseHarness` under `agents/<name>.py`); each is benchmarked on the eval subset
+and the frontier is tracked by pooled criterion pass rate. The judge keeps using the
+Anthropic key (restored after each proposer call).
+
+First run (2 iterations on an earlier small subset): the proposer generated sensible,
+research-grounded, anti-overfit candidates — `completion_verifier` (gate termination on an
+empty `output/`) and `bridge_compaction` (the Harvey/Baseten natural-language compaction) —
+but **neither beat the strong vanilla baseline on that small subset** (69.0% and 48.2% vs
+72.7%). Compaction notably *hurt* there, which is expected: small matters (3–7 docs) lose detail
+when summarized. Compaction is designed to pay off on large matters, which is why `search`/`dev`
+now over-weight / span large-context tasks.
+
+## Layout
+
+```
+adapters/hf_chat.py     HF router Chat-Completions adapter (streaming + retry, X-HF-Bill-To)
+caching_judge.py        LAB judge with Anthropic prompt caching (cuts judge cost ~5-8x)
+host_sandbox.py         --no-sandbox host execution (LAB Sandbox subclass)
+podman_sandbox.py       podman sandbox that never auto-starts the VM (concurrency-safe)
+harness_api.py          candidate-harness interface (BaseHarness)
+agents/                 baseline_vanilla + meta-harness candidates + goose_harness
+run_task.py             single task: run + score
+benchmark.py            parallel sweep over a split subset (vanilla/candidate harnesses)
+benchmark_goose.py      parallel sweep driving the Goose CLI
+meta_harness.py         optimization loop (subscription proposer -> candidate -> eval -> frontier)
+splits/                 build_profile.py, build_split.py, frozen lab_split.json + README
+vendor/harvey-labs/     pinned upstream benchmark (gitignored)
+```
+
+See `FUTURE_WORK.md` for deferred items (CourtListener MCP, more comparison harnesses, podman-on-macOS).
