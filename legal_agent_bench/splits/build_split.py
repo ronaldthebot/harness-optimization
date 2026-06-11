@@ -49,6 +49,7 @@ TEST_MIN_PPTX_SRC = 3
 TEST_FORCE_DELIV_GE = 5   # force-include ALL very-many-deliverable tasks (11/8/7/6/5)
 TEST_MIN_DELIV_3_4 = 3    # plus at least this many 3-4 deliverable tasks
 TEST_FORCE_CRITERIA_GE = 150  # force-include the hardest tasks by rubric size (global max ~194)
+TEST_FORCE_NDOCS_GE = 25      # force-include the most-document matters (global max 55 docs)
 # search is the OPTIMIZATION set: deliberately over-weight large/hard tasks so the
 # meta-harness has signal to discover context-handling wins (unlike test, which
 # stays proportional for an unbiased estimate). Same procedure as test (floors +
@@ -244,6 +245,7 @@ def main() -> None:
         (lambda t: t["n_deliverables"] >= TEST_FORCE_DELIV_GE, 999),   # 11/8/7/6/5
         (lambda t: t["n_deliverables"] in (3, 4), TEST_MIN_DELIV_3_4),
         (lambda t: t["n_criteria"] >= TEST_FORCE_CRITERIA_GE, 999),    # hardest rubrics (max ~194)
+        (lambda t: t["n_docs"] >= TEST_FORCE_NDOCS_GE, 999),           # most-document matters (max 55)
     ]
     test_map = build_subset(rows, TEST_SIZE, rng, forces=test_forces, dims=standard_dims())
     test_ids = set(test_map)

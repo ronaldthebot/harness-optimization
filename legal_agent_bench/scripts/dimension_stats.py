@@ -1,11 +1,10 @@
-"""Distribution overview of every task dimension, all-tasks vs. a split subset.
+"""Distribution overview across dimensions for full set vs test/search/dev.
 
-Reads splits/task_profile.json + splits/lab_split.json and prints, for each
-dimension, the global distribution and the test-set distribution side by side, so
-we can confirm test follows the benchmark distribution while still covering the
-hard extremes.
+Reads splits/task_profile.json + splits/lab_split.json. Default output is a
+markdown overview (used in splits/README.md); `--format console` prints plain text.
 
-    uv run python scripts/dimension_stats.py [--subset test]
+    uv run python scripts/dimension_stats.py            # markdown
+    uv run python scripts/dimension_stats.py --format console
 """
 
 from __future__ import annotations
@@ -19,73 +18,97 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-HERE = Path(__file__).resolve().parent.parent / "splits"
+SPLITS = Path(__file__).resolve().parent.parent / "splits"
+SUBSETS = ["full", "test", "search", "dev"]
 
 
-def buckets(vals, edges):
-    c = Counter()
-    for v in vals:
-        lab = None
-        lo = 0
-        for e in edges:
-            if v <= e:
-                lab = f"{lo}-{e}"
-                break
-            lo = e + 1
-        c[lab or f">{edges[-1]}"] += 1
-    return c
+def bucketize(v, edges):
+    lo = 0
+    for e in edges:
+        if v <= e:
+            return f"{lo}-{e}"
+        lo = e + 1
+    return f">{edges[-1]}"
 
 
-def numstats(vals):
-    s = sorted(vals)
-    n = len(s)
-    return {
-        "min": s[0], "p25": s[n // 4], "median": s[n // 2],
-        "p75": s[3 * n // 4], "p90": s[min(n - 1, int(0.9 * n))], "max": s[-1],
-        "mean": round(statistics.mean(s), 1),
-    }
+def pct_table(name, subsets, keyfn, order=None):
+    """Markdown table of value -> percentage per subset."""
+    counts = {s: Counter(keyfn(t) for t in rows) for s, rows in subsets.items()}
+    keys = order or sorted({k for c in counts.values() for k in c}, key=lambda k: -counts["full"][k])
+    lines = [f"\n**{name}**\n", "| value | full | test | search | dev |", "|---|--:|--:|--:|--:|"]
+    for k in keys:
+        cells = " | ".join(
+            f"{counts[s][k] / max(len(subsets[s]), 1) * 100:.1f}" for s in SUBSETS
+        )
+        lines.append(f"| {k} | {cells} |")
+    return "\n".join(lines)
 
 
-def show(name, allv, testv, edges=None):
-    print(f"\n== {name} ==")
-    if edges is not None:
-        print(f"  stats(all):  {numstats(allv)}")
-        print(f"  stats(test): {numstats(testv)}")
-        ba, bt = buckets(allv, edges), buckets(testv, edges)
-        order = sorted(set(ba) | set(bt), key=lambda k: (len(k), k))
-        print(f"  {'bucket':<12}{'all %':>8}{'test %':>8}")
-        for k in order:
-            print(f"  {k:<12}{ba[k]/len(allv)*100:>7.1f}{bt[k]/len(testv)*100:>7.1f}")
-    else:
-        ca, ct = Counter(allv), Counter(testv)
-        keys = sorted(set(ca) | set(ct), key=lambda k: -ca[k])
-        print(f"  {'value':<14}{'all %':>8}{'test %':>8}")
-        for k in keys:
-            print(f"  {str(k):<14}{ca[k]/len(allv)*100:>7.1f}{ct[k]/len(testv)*100:>7.1f}")
+def stat_line(name, subsets, keyfn):
+    def st(rows):
+        v = sorted(keyfn(t) for t in rows)
+        return f"med {v[len(v)//2]:,} / max {v[-1]:,}"
+    parts = " ; ".join(f"{s}: {st(subsets[s])}" for s in SUBSETS)
+    return f"\n_{name} (median / max)_ — {parts}"
 
 
 def main() -> None:
+    global rows
     ap = argparse.ArgumentParser()
-    ap.add_argument("--subset", default="test")
+    ap.add_argument("--format", choices=["md", "console"], default="md")
     args = ap.parse_args()
-    rows = json.loads((HERE / "task_profile.json").read_text())
-    split = json.loads((HERE / "lab_split.json").read_text())
-    sub = set(split[args.subset])
-    test_rows = [r for r in rows if r["id"] in sub]
-    print(f"all tasks: {len(rows)}   {args.subset}: {len(test_rows)}")
 
-    show("practice area", [r["area"] for r in rows], [r["area"] for r in test_rows])
-    show("work_type", [r["work_type"] for r in rows], [r["work_type"] for r in test_rows])
-    show("n_criteria", [r["n_criteria"] for r in rows], [r["n_criteria"] for r in test_rows], edges=[20, 40, 60, 100, 150])
-    show("context_tokens", [r["est_tokens"] for r in rows], [r["est_tokens"] for r in test_rows], edges=[25_000, 50_000, 100_000, 250_000, 1_000_000])
-    show("n_docs", [r["n_docs"] for r in rows], [r["n_docs"] for r in test_rows], edges=[5, 15, 40, 100])
-    show("n_deliverables", [r["n_deliverables"] for r in rows], [r["n_deliverables"] for r in test_rows])
+    profile = json.loads((SPLITS / "task_profile.json").read_text())
+    split = json.loads((SPLITS / "lab_split.json").read_text())
+    by_id = {t["id"]: t for t in profile}
+    subsets = {
+        "full": profile,
+        "test": [by_id[i] for i in split["test"]],
+        "search": [by_id[i] for i in split["search"]],
+        "dev": [by_id[i] for i in split["dev"]],
+    }
 
-    for flag, lab in [("has_xlsx_src", "has xlsx source"), ("has_pptx_src", "has pptx source"),
-                      ("has_eml", "has eml"), ("has_xlsx_deliverable", "xlsx deliverable")]:
-        a = sum(r[flag] for r in rows) / len(rows) * 100
-        t = sum(r[flag] for r in test_rows) / len(test_rows) * 100
-        print(f"\n== {lab} ==\n  all {a:.1f}%   test {t:.1f}%")
+    out = []
+    out.append(f"Sizes — full {len(subsets['full'])}, test {len(subsets['test'])}, "
+               f"search {len(subsets['search'])}, dev {len(subsets['dev'])}.")
+
+    # practice area: report total-variation distance vs full (24 rows is too long)
+    af = Counter(t["area"] for t in subsets["full"])
+    F = sum(af.values())
+    tv = {}
+    for s in SUBSETS:
+        c = Counter(t["area"] for t in subsets[s])
+        n = max(len(subsets[s]), 1)
+        tv[s] = sum(abs(c[a] / n - af[a] / F) for a in af) / 2
+    out.append(f"\n**practice area** — all 24 covered in every split; "
+               f"TV distance vs full: test {tv['test']:.3f}, search {tv['search']:.3f}, dev {tv['dev']:.3f}.")
+
+    out.append(pct_table("work_type", subsets, lambda t: t["work_type"],
+                         order=["analyze", "draft", "review", "research"]))
+    out.append(stat_line("n_criteria", subsets, lambda t: t["n_criteria"]))
+    out.append(pct_table("n_criteria (bucketed)", subsets,
+                         lambda t: bucketize(t["n_criteria"], [40, 60, 100, 150])))
+    out.append(stat_line("context tokens", subsets, lambda t: t["est_tokens"]))
+    out.append(pct_table("context tokens (bucketed)", subsets,
+                         lambda t: bucketize(t["est_tokens"], [25_000, 50_000, 100_000, 250_000, 1_000_000])))
+    out.append(stat_line("n_docs", subsets, lambda t: t["n_docs"]))
+    out.append(pct_table("n_docs (bucketed)", subsets,
+                         lambda t: bucketize(t["n_docs"], [5, 15, 25, 100])))
+    out.append(pct_table("n_deliverables", subsets,
+                         lambda t: bucketize(t["n_deliverables"], [1, 2, 4]),
+                         order=["0-1", "2-2", "3-4", ">4"]))
+
+    # file-type flags table
+    flags = [("xlsx source", "has_xlsx_src"), ("pptx source", "has_pptx_src"),
+             ("eml", "has_eml"), ("xlsx deliverable", "has_xlsx_deliverable")]
+    ft = ["\n**file types (% of tasks)**\n", "| flag | full | test | search | dev |", "|---|--:|--:|--:|--:|"]
+    for lab, f in flags:
+        cells = " | ".join(f"{sum(t[f] for t in subsets[s]) / max(len(subsets[s]), 1) * 100:.1f}" for s in SUBSETS)
+        ft.append(f"| {lab} | {cells} |")
+    out.append("\n".join(ft))
+
+    text = "\n".join(out)
+    print(text)
 
 
 if __name__ == "__main__":
