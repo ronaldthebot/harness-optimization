@@ -37,7 +37,7 @@ PROFILE_PATH = HERE / "task_profile.json"
 OUT_PATH = HERE / "lab_split.json"
 
 SEED = 20260611
-TEST_SIZE = 63
+TEST_SIZE = 100
 SEARCH_SIZE = 96
 DEV_SIZE = 30
 BRINGUP_SIZE = 10
@@ -48,8 +48,10 @@ TEST_MIN_RESEARCH = 3
 TEST_MIN_XLSX_DELIV = 2
 TEST_MIN_PPTX_SRC = 1
 TEST_MIN_MULTI_DELIV = 2  # 3+ deliverables
-# Coverage forced into the search (optimization) set too.
-SEARCH_MIN_LARGE = 4
+# search is the OPTIMIZATION set: deliberately over-weight large/hard tasks so the
+# meta-harness has signal to discover context-handling wins (unlike test, which
+# stays proportional for an unbiased estimate).
+SEARCH_MIN_LARGE = 16
 SEARCH_MIN_RESEARCH = 2
 
 
@@ -121,6 +123,33 @@ def proportional_pick(pool: list[dict], k: int, rng: random.Random) -> list[dict
     return out
 
 
+def fill_to_area_proportions(universe: list[dict], chosen: dict[str, dict], size: int, rng: random.Random) -> None:
+    """Fill `chosen` up to `size` so per-area counts track the global proportions.
+
+    Score = (target_count - current_count) per area, where target = global area
+    fraction x size. Each step adds a task from the area with the largest deficit,
+    so forced/over-represented areas wait while under-represented areas catch up.
+    """
+    area_total = Counter(t["area"] for t in universe)
+    total = sum(area_total.values())
+    targets = {a: area_total[a] / total * size for a in area_total}
+    have = Counter(t["area"] for t in chosen.values())
+    by_area: dict[str, list[dict]] = defaultdict(list)
+    for t in universe:
+        if t["id"] not in chosen:
+            by_area[t["area"]].append(t)
+    for a in by_area:
+        rng.shuffle(by_area[a])
+    while len(chosen) < size:
+        avail = [a for a in by_area if by_area[a]]
+        if not avail:
+            break
+        a = max(avail, key=lambda a: (targets.get(a, 0) - have[a], rng.random()))
+        t = by_area[a].pop()
+        chosen[t["id"]] = t
+        have[a] += 1
+
+
 def hist(rows: list[dict], key) -> dict:
     return dict(sorted(Counter(key(t) for t in rows).items(), key=lambda kv: (str(kv[0]))))
 
@@ -157,11 +186,8 @@ def build_test(rows: list[dict], edges, rng: random.Random) -> dict[str, dict]:
     for area in sorted({t["area"] for t in rows}):
         if not any(t["area"] == area for t in chosen.values()):
             take(rows, lambda t, a=area: t["area"] == a, 1, chosen, rng)
-    # 5) fill to TEST_SIZE proportionally by area
-    if len(chosen) < TEST_SIZE:
-        remaining = [t for t in rows if t["id"] not in chosen]
-        for t in proportional_pick(remaining, TEST_SIZE - len(chosen), rng):
-            chosen[t["id"]] = t
+    # 5) fill to TEST_SIZE, scoring toward global per-area proportions
+    fill_to_area_proportions(rows, chosen, TEST_SIZE, rng)
     return chosen
 
 
@@ -189,10 +215,7 @@ def main() -> None:
     is_large = lambda t: ctx_bucket(t["est_tokens"], edges) == "XL" or t["est_tokens"] >= edges[2]
     take(pool, is_large, SEARCH_MIN_LARGE, search_map, rng)
     take(pool, lambda t: t["work_type"] == "research", SEARCH_MIN_RESEARCH, search_map, rng)
-    if len(search_map) < SEARCH_SIZE:
-        remaining = [t for t in pool if t["id"] not in search_map]
-        for t in proportional_pick(remaining, SEARCH_SIZE - len(search_map), rng):
-            search_map[t["id"]] = t
+    fill_to_area_proportions(pool, search_map, SEARCH_SIZE, rng)
     search_rows = list(search_map.values())
 
     # ---- DEV ⊂ SEARCH (ensure a large task), BRINGUP ⊂ DEV ----
