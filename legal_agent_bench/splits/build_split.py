@@ -46,7 +46,8 @@ TEST_MIN_LARGE = 6      # tasks in the top context-size band (incl. the XL one)
 TEST_MIN_RESEARCH = 3
 TEST_MIN_XLSX_DELIV = 2
 TEST_MIN_PPTX_SRC = 1
-TEST_MIN_MULTI_DELIV = 2  # 3+ deliverables
+TEST_FORCE_DELIV_GE = 5   # force-include ALL very-many-deliverable tasks (11/8/7/6/5)
+TEST_MIN_DELIV_3_4 = 3    # plus at least this many 3-4 deliverable tasks
 # search is the OPTIMIZATION set: deliberately over-weight large/hard tasks so the
 # meta-harness has signal to discover context-handling wins (unlike test, which
 # stays proportional for an unbiased estimate). Same procedure as test (floors +
@@ -155,7 +156,10 @@ def build_test(rows: list[dict], edges, rng: random.Random) -> dict[str, dict]:
     take(rows, lambda t: t["work_type"] == "research", TEST_MIN_RESEARCH, chosen, rng)
     take(rows, lambda t: t["has_xlsx_deliverable"], TEST_MIN_XLSX_DELIV, chosen, rng)
     take(rows, lambda t: t["has_pptx_src"], TEST_MIN_PPTX_SRC, chosen, rng)
-    take(rows, lambda t: t["n_deliverables"] >= 3, TEST_MIN_MULTI_DELIV, chosen, rng)
+    # deliverable-count spread: force in every very-many-deliverable task (11/8/7/6/5),
+    # plus a few 3-4 deliverable tasks.
+    take(rows, lambda t: t["n_deliverables"] >= TEST_FORCE_DELIV_GE, 999, chosen, rng)
+    take(rows, lambda t: t["n_deliverables"] in (3, 4), TEST_MIN_DELIV_3_4, chosen, rng)
     # 4) >=1 per practice area
     for area in sorted({t["area"] for t in rows}):
         if not any(t["area"] == area for t in chosen.values()):
