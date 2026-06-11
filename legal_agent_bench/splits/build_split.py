@@ -45,9 +45,10 @@ DEV_SIZE = 24  # one per practice area
 TEST_MIN_LARGE = 6      # tasks in the top context-size band (incl. the XL one)
 TEST_MIN_RESEARCH = 3
 TEST_MIN_XLSX_DELIV = 2
-TEST_MIN_PPTX_SRC = 1
+TEST_MIN_PPTX_SRC = 3
 TEST_FORCE_DELIV_GE = 5   # force-include ALL very-many-deliverable tasks (11/8/7/6/5)
 TEST_MIN_DELIV_3_4 = 3    # plus at least this many 3-4 deliverable tasks
+TEST_FORCE_CRITERIA_GE = 150  # force-include the hardest tasks by rubric size (global max ~194)
 # search is the OPTIMIZATION set: deliberately over-weight large/hard tasks so the
 # meta-harness has signal to discover context-handling wins (unlike test, which
 # stays proportional for an unbiased estimate). Same procedure as test (floors +
@@ -83,6 +84,16 @@ def ctx_bucket(tok: int, edges: tuple[int, int, int]) -> str:
     return "XL"
 
 
+def criteria_bucket(n: int) -> str:
+    if n <= 40:
+        return "c<=40"
+    if n <= 60:
+        return "c41-60"
+    if n <= 100:
+        return "c61-100"
+    return "c>100"
+
+
 def take(pool: list[dict], pred, k: int, chosen: dict, rng: random.Random) -> None:
     """Add up to k tasks satisfying pred (not already chosen), preferring new areas."""
     have = sum(1 for t in chosen.values() if pred(t))
@@ -98,31 +109,34 @@ def take(pool: list[dict], pred, k: int, chosen: dict, rng: random.Random) -> No
         chosen[t["id"]] = t
 
 
-def fill_to_area_proportions(universe: list[dict], chosen: dict[str, dict], size: int, rng: random.Random) -> None:
-    """Fill `chosen` up to `size` so per-area counts track the global proportions.
+def fill_to_proportions(universe: list[dict], chosen: dict[str, dict], size: int,
+                        rng: random.Random, dims: list) -> None:
+    """Fill `chosen` up to `size` so multiple dimensions track global proportions.
 
-    Score = (target_count - current_count) per area, where target = global area
-    fraction x size. Each step adds a task from the area with the largest deficit,
-    so forced/over-represented areas wait while under-represented areas catch up.
+    `dims` is a list of (name, key_fn). For each dimension we target
+    global_fraction(value) x size. Each step greedily adds the remaining task that
+    most reduces the summed per-dimension deficit (target - current), jointly
+    balancing e.g. practice area, work_type, and criteria bucket. Forced/over-
+    represented values wait while under-represented ones catch up.
     """
-    area_total = Counter(t["area"] for t in universe)
-    total = sum(area_total.values())
-    targets = {a: area_total[a] / total * size for a in area_total}
-    have = Counter(t["area"] for t in chosen.values())
-    by_area: dict[str, list[dict]] = defaultdict(list)
-    for t in universe:
-        if t["id"] not in chosen:
-            by_area[t["area"]].append(t)
-    for a in by_area:
-        rng.shuffle(by_area[a])
-    while len(chosen) < size:
-        avail = [a for a in by_area if by_area[a]]
-        if not avail:
-            break
-        a = max(avail, key=lambda a: (targets.get(a, 0) - have[a], rng.random()))
-        t = by_area[a].pop()
+    targets: dict = {}
+    for name, key in dims:
+        cnt = Counter(key(t) for t in universe)
+        tot = sum(cnt.values())
+        targets[name] = {v: cnt[v] / tot * size for v in cnt}
+    have = {name: Counter(key(t) for t in chosen.values()) for name, key in dims}
+    pool = [t for t in universe if t["id"] not in chosen]
+    rng.shuffle(pool)
+
+    def score(t: dict) -> float:
+        return sum(targets[name].get(key(t), 0) - have[name][key(t)] for name, key in dims)
+
+    while len(chosen) < size and pool:
+        i = max(range(len(pool)), key=lambda i: (score(pool[i]), rng.random()))
+        t = pool.pop(i)
         chosen[t["id"]] = t
-        have[a] += 1
+        for name, key in dims:
+            have[name][key(t)] += 1
 
 
 def hist(rows: list[dict], key) -> dict:
@@ -160,12 +174,20 @@ def build_test(rows: list[dict], edges, rng: random.Random) -> dict[str, dict]:
     # plus a few 3-4 deliverable tasks.
     take(rows, lambda t: t["n_deliverables"] >= TEST_FORCE_DELIV_GE, 999, chosen, rng)
     take(rows, lambda t: t["n_deliverables"] in (3, 4), TEST_MIN_DELIV_3_4, chosen, rng)
-    # 4) >=1 per practice area
+    # 4) really hard: force in the highest-criteria tasks (the global max lives here)
+    take(rows, lambda t: t["n_criteria"] >= TEST_FORCE_CRITERIA_GE, 999, chosen, rng)
+    # 5) >=1 per practice area
     for area in sorted({t["area"] for t in rows}):
         if not any(t["area"] == area for t in chosen.values()):
             take(rows, lambda t, a=area: t["area"] == a, 1, chosen, rng)
-    # 5) fill to TEST_SIZE, scoring toward global per-area proportions
-    fill_to_area_proportions(rows, chosen, TEST_SIZE, rng)
+    # 6) fill to TEST_SIZE, jointly tracking area + work_type + criteria-bucket proportions
+    dims = [
+        ("area", lambda t: t["area"]),
+        ("work_type", lambda t: t["work_type"]),
+        ("criteria", lambda t: criteria_bucket(t["n_criteria"])),
+        ("xlsx_src", lambda t: t["has_xlsx_src"]),
+    ]
+    fill_to_proportions(rows, chosen, TEST_SIZE, rng, dims)
     return chosen
 
 
@@ -213,7 +235,10 @@ def main() -> None:
     is_large = lambda t: ctx_bucket(t["est_tokens"], edges) == "XL" or t["est_tokens"] >= edges[2]
     take(pool, is_large, SEARCH_MIN_LARGE, search_map, rng)
     take(pool, lambda t: t["work_type"] == "research", SEARCH_MIN_RESEARCH, search_map, rng)
-    fill_to_area_proportions(pool, search_map, SEARCH_SIZE, rng)
+    fill_to_proportions(
+        pool, search_map, SEARCH_SIZE, rng,
+        dims=[("area", lambda t: t["area"]), ("work_type", lambda t: t["work_type"])],
+    )
     search_rows = list(search_map.values())
 
     # ---- DEV ⊂ SEARCH: one task per practice area, spread across context buckets ----

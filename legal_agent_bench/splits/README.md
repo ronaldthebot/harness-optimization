@@ -29,13 +29,14 @@ satisfy the forced coverage); upper bound is the task pool.
 
 ## Decisions
 
-### 1. Stratify primarily by practice area, proportionally — but only for `test`
-`test` must be an **unbiased estimate** of real-world performance, so its area mix tracks the global
-benchmark distribution (total-variation distance ≈ 0.034). A deficit-scoring fill
-(`fill_to_area_proportions`) drives per-area counts toward `global_fraction × size` after the forced
-picks. We do **not** over-weight rare/hard cells in `test` — that would depress and distort the
-headline number. Instead we enforce **minimum floors** purely so rare cells are *measurable*, and
-report those slices separately.
+### 1. `test` follows the global distribution across multiple dimensions
+`test` must be an **unbiased estimate** of real-world performance, so a multi-dimensional
+deficit-scoring fill (`fill_to_proportions`) jointly drives **practice area, work_type,
+criteria-bucket, and xlsx-source** toward their global fractions after the forced picks (each step
+adds the task that most reduces the summed per-dimension deficit). This keeps area, work_type, and
+rubric-size distributions all close to global (see `scripts/dimension_stats.py` for the all-vs-test
+overview). We do **not** over-weight rare/hard cells in the aggregate — that would distort the
+headline — beyond minimum floors that keep them *measurable*, reported as separate slices.
 
 ### 2. `search` deliberately over-weights large/hard tasks
 `search` is a **training signal**, not an unbiased estimate: the meta-harness optimizes the average
@@ -43,10 +44,12 @@ on it, so to make it discover context-handling wins we over-represent large-cont
 (XL ≈ 40% vs ~25% natural) and keep higher research/file-type floors. Biasing `search` is good;
 biasing `test` is misleading.
 
-### 3. Coverage floors (so hard regimes are actually exercised)
+### 3. Coverage floors + forced hard extremes (so hard regimes are exercised)
 `test` is forced to contain, at minimum: every one of the 24 practice areas; all work types incl.
-the rare `research`; xlsx-deliverable and pptx-source tasks; multi-deliverable (3+) tasks; and the
-single **>1M-token matter**.
+the rare `research`; xlsx-deliverable and pptx-source tasks. It also force-includes the **hard
+extremes**: the single **>1M-token matter**, every **very-many-deliverable** task (≥5 deliverables,
+incl. the 11-deliverable one), and the **highest-criteria** tasks (≥150 criteria, incl. the global
+max ~194), plus a few 3–4-deliverable tasks. Use `scripts/dimension_stats.py` to audit coverage.
 
 ### 4. Context size is measured by parsed tokens, not document count
 Document count is a poor proxy: the largest matter (`funds-asset-management/respond-to-comment-memo`,
