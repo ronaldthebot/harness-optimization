@@ -1,0 +1,113 @@
+---
+name: meta-harness-legal-agent-bench
+description: Run one iteration of harness evolution for Harvey's Legal Agent Benchmark (LAB).
+---
+
+# Meta-Harness (Harvey LAB)
+
+Run ONE iteration of harness evolution: analyze run history + trajectories, form a falsifiable
+hypothesis, implement ONE new candidate harness, **validate it surgically on a few selected
+tasks**, and only finish once it shows a real improvement. Then write `pending_eval.json`.
+
+**Evaluation is EXPENSIVE.** Each task is a long DeepSeek-V4-Pro rollout (minutes, up to ~1M
+tokens) plus ~60 LLM-judge calls. Do **not** run the whole search set. Be a scientist: pick the
+few tasks where your fix should bite, plus a small control sample for regressions.
+
+## Goal
+
+Improve `deepseek-ai/DeepSeek-V4-Pro` (fixed model) on LAB by changing only the **harness** —
+the code around the model that decides what to store, retrieve, and show. Optimize **pooled
+criterion pass rate** (dense); the all-pass rate is the headline but too sparse to chase early.
+
+## CRITICAL CONSTRAINTS
+
+- Produce exactly ONE new candidate harness per iteration. Never abort or declare the frontier optimal.
+- **One mechanism per candidate.** Identify a specific failure mode from trajectories, then target it. No speculative "and also..." changes.
+- **Anti-overfitting:** no task-specific hints, never reference task names/ids/practice areas in harness *code*. (Selecting specific tasks to *measure* on is fine — that's experiment design, not overfitting — but the harness itself must help a lawyer on MANY unfamiliar matters.)
+- Do NOT modify `run_task.py`, `benchmark.py`, `harness_api.py`, `meta_harness.py`, or any existing candidate. Only create your new `agents/<name>.py` (and prompt/text files it needs).
+
+## Research (do this — the user asked for it)
+
+Use `WebSearch`/`WebFetch` to look up **best practices in (a) agent/harness optimization**
+(context compaction, memory, retrieval, planning, tool-use scaffolding for long-horizon agents)
+and **(b) how lawyers actually do this kind of legal work** (diligence memos, issue-spotting,
+drafting checklists). Fold concrete, general techniques into your mechanism. Cite what you used
+in the candidate's `changes` field. (Deferred: CourtListener MCP / live web research is future
+work — agent runs are closed-universe. See `FUTURE_WORK.md`.)
+
+## The candidate-harness API
+
+A candidate is `agents/<snake_name>.py` defining `class Harness(BaseHarness)`. Override any of:
+
+```python
+from harness_api import BaseHarness
+
+class Harness(BaseHarness):
+    def skills(self) -> list[str] | None: ...           # LAB skill manuals; None = all
+    def tools(self) -> list[dict]: ...                   # tool schema (default: LAB's 6)
+    def system_prompt(self, task: dict, skill_names: list[str]) -> str: ...
+    def run(self, *, adapter, system_prompt, user_prompt, tool_executor,
+            tools, max_turns, transcript_path) -> dict: ...   # the agent loop
+```
+
+- `BaseHarness` defaults reproduce vanilla LAB. Read `harness_api.py` and `agents/baseline_vanilla.py`.
+- To change the loop (e.g. compaction), override `run()`. Copy `harness.agent_loop.run_agent`'s
+  logic into your file rather than importing private helpers you need to change.
+- `run()` MUST return a dict with: `turn_count`, `input_tokens`, `output_tokens`,
+  `wall_clock_seconds`, `finished_cleanly`, `tool_metrics` (use `tool_executor.get_metrics()`),
+  and optionally `context_overflow`.
+
+## Selecting tasks with the profile stats
+
+`splits/task_profile.json` has per-task stats: `area`, `work_type`, `n_criteria`, `est_tokens`,
+`n_docs`, `n_deliverables`, `has_xlsx_src`, `has_pptx_src`, `has_eml`, `has_xlsx_deliverable`.
+Use it to pick, **from the `search` split only** (never `test`):
+
+- a **fix slice** (~5–8 tasks) where your mechanism should help most. Match the slice to the
+  mechanism, e.g.: compaction → highest `est_tokens`; completion/stop-hook → tasks that
+  previously produced no/incomplete deliverable or have many `n_deliverables`; xlsx handling →
+  `has_xlsx_deliverable`; long rubrics → high `n_criteria`.
+- a **regression slice** (~5–8 tasks) — a small representative sample across work_types / areas /
+  sizes (mostly *not* in the fix slice) to catch collateral damage.
+
+Keep both slices small — this is the expensive part.
+
+## Workflow
+
+1. **Analyze.** Read `logs/meta/frontier.json`, `logs/meta/evolution_summary.jsonl`, and several
+   `scores.json` + `transcript.jsonl` under `results/` (e.g. `results/test/baseline/...`,
+   `results/dev/...`, `results/search/...`) — failures and passes. Find the dominant failure mode.
+2. **Hypothesize.** One falsifiable claim: "<mechanism> raises criterion pass rate because <failure mode>."
+3. **Research** best practices for the mechanism + the legal-work pattern.
+4. **Implement** `agents/<name>.py` (override the minimum). Smoke-check the import:
+   `uv run python -c "from agents.<name> import Harness; Harness()"`.
+5. **Select** the fix slice + regression slice from `splits/task_profile.json` (see above).
+6. **A/B evaluate yourself** (Bash) on those tasks — baseline first (cached, reused across
+   iterations), then your candidate:
+   ```bash
+   uv run python benchmark.py --tasks <id1,id2,...> --harness baseline_vanilla --no-sandbox --parallel 4
+   uv run python benchmark.py --tasks <id1,id2,...> --harness <name>          --no-sandbox --parallel 4
+   ```
+   Compare pooled criterion pass rate on the fix slice and on the regression slice (read the
+   per-run `scores.json`, or the printed summary).
+7. **Iterate.** If the fix slice doesn't improve significantly, or the regression slice drops,
+   revise the candidate and re-run step 6. **Only finish when the candidate shows a significant
+   improvement on the fix slice AND no meaningful regression on the control sample.**
+8. **Write** `pending_eval.json` (path given in the prompt):
+
+```json
+{
+  "iteration": <N>,
+  "candidates": [
+    {"name": "<snake_name>",
+     "hypothesis": "<falsifiable claim>",
+     "changes": "<what changed + techniques/sources used>",
+     "fix_tasks": ["<search task ids you targeted>"],
+     "regression_tasks": ["<control sample ids>"],
+     "observed": "fix slice <baseline%> -> <candidate%>; regression <baseline%> -> <candidate%>"}
+  ]
+}
+```
+
+After you finish, the outer loop evaluates your candidate on the **full `dev` set** and updates
+the frontier by pooled criterion pass rate. Output: `CANDIDATE: <name>`

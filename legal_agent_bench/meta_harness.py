@@ -1,0 +1,243 @@
+"""Meta-harness optimization loop for Harvey LAB.
+
+Outer loop: evaluate the current frontier harness, ask a Claude proposer (run on
+the CLI *subscription*, not an API key) to read the run history + failed/passed
+trajectories and write ONE new candidate harness (``agents/<name>.py`` subclassing
+``BaseHarness``), then benchmark it on the search/dev subset and update the
+frontier by **criterion pass rate**.
+
+    uv run python meta_harness.py --iterations 5 --eval-subset dev
+
+The proposer uses the subscription: we strip ANTHROPIC_API_KEY before calling it
+and restore it afterwards so the LAB judge (eval phase) keeps using the key.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import time
+from datetime import datetime
+from pathlib import Path
+
+import _vendor  # noqa: F401
+from dotenv import load_dotenv
+
+import claude_wrapper
+from benchmark import run_benchmark
+from run_task import DEFAULT_BILL_TO, DEFAULT_JUDGE, DEFAULT_MODEL
+
+ROOT = Path(__file__).resolve().parent
+AGENTS_DIR = ROOT / "agents"
+LOGS_DIR = ROOT / "logs" / "meta"
+SKILL_DIR = ROOT / ".claude" / "skills" / "meta-harness-legal-agent-bench"
+FRONTIER = LOGS_DIR / "frontier.json"
+SUMMARY = LOGS_DIR / "evolution_summary.jsonl"
+PENDING = LOGS_DIR / "pending_eval.json"
+
+BASELINE = "baseline_vanilla"
+PROPOSER_TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "Bash", "Agent", "WebSearch", "WebFetch"]
+
+
+def _load_env() -> None:
+    load_dotenv(ROOT.parent / ".env", override=False)
+    load_dotenv(ROOT / ".env", override=False)
+
+
+def evaluate_harness(harness: str, *, iteration: int, cfg: dict) -> dict:
+    """Benchmark a harness on the eval subset; return its aggregate metrics."""
+    group = f"iter{iteration}-{harness}" if iteration >= 0 else f"baseline-{harness}"
+    summary = run_benchmark(
+        subset=cfg["eval_subset"],
+        tasks_arg=None,
+        group=group,
+        model=cfg["model"],
+        judge_model=cfg["judge_model"],
+        bill_to=cfg["bill_to"],
+        no_sandbox=cfg["no_sandbox"],
+        max_turns=cfg["max_turns"],
+        trials=cfg["trials"],
+        parallel=cfg["parallel"],
+        judge_parallel=cfg["judge_parallel"],
+        harness=(None if harness == BASELINE else harness),
+        force=False,
+    )
+    return summary["aggregate"]
+
+
+def update_frontier(harness: str, agg: dict) -> dict:
+    frontier = json.loads(FRONTIER.read_text()) if FRONTIER.exists() else {}
+    score = agg["pooled_criterion_pass_rate"]
+    if score > frontier.get("best_score", -1.0):
+        frontier = {
+            "best_harness": harness,
+            "best_score": score,
+            "best_all_pass_rate": agg["all_pass_rate"],
+            "updated_at": datetime.now().isoformat(),
+        }
+        FRONTIER.write_text(json.dumps(frontier, indent=2))
+    return json.loads(FRONTIER.read_text())
+
+
+def log_iteration(iteration: int, candidate: dict, agg: dict, frontier: dict) -> None:
+    with open(SUMMARY, "a") as f:
+        f.write(
+            json.dumps(
+                {
+                    "iteration": iteration,
+                    "harness": candidate.get("name"),
+                    "hypothesis": candidate.get("hypothesis", ""),
+                    "changes": candidate.get("changes", ""),
+                    "fix_tasks": candidate.get("fix_tasks", []),
+                    "regression_tasks": candidate.get("regression_tasks", []),
+                    "observed": candidate.get("observed", ""),
+                    "dev_pooled_criterion_pass_rate": round(agg["pooled_criterion_pass_rate"], 4),
+                    "all_pass_rate": round(agg["all_pass_rate"], 4),
+                    "n_runs": agg["n_runs"],
+                    "n_errors": agg["n_errors"],
+                    "frontier_best": frontier.get("best_harness"),
+                    "frontier_score": round(frontier.get("best_score", 0.0), 4),
+                    "ts": datetime.now().isoformat(),
+                }
+            )
+            + "\n"
+        )
+
+
+def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
+    """Call the Claude subscription proposer to write a new candidate harness."""
+    prompt = (
+        f"Run iteration {iteration} of the LAB meta-harness loop.\n"
+        f"Model under eval: {cfg['model']} (fixed).\n"
+        f"Current frontier: {frontier.get('best_harness')} @ "
+        f"{frontier.get('best_score', 0):.1%} pooled criterion pass rate (on dev).\n\n"
+        f"Run history and trajectories:\n"
+        f"- frontier: {FRONTIER}\n"
+        f"- evolution summary: {SUMMARY}\n"
+        f"- past runs (transcripts/scores): {ROOT / 'results'} "
+        f"(e.g. results/test/baseline, results/dev, results/search, results/custom)\n"
+        f"- per-task stats for selecting eval tasks: {ROOT / 'splits' / 'task_profile.json'}\n"
+        f"- existing candidate harnesses: {AGENTS_DIR}\n\n"
+        f"Evaluation is EXPENSIVE — do NOT run the whole search set. Per SKILL.md: implement ONE "
+        f"candidate, then use task_profile.json to pick a small fix slice (search tasks where it "
+        f"should help) + a small regression sample, and A/B them yourself with:\n"
+        f"  uv run python benchmark.py --tasks <ids> --harness baseline_vanilla --no-sandbox --parallel 4\n"
+        f"  uv run python benchmark.py --tasks <ids> --harness <name> --no-sandbox --parallel 4\n"
+        f"Iterate until the fix slice improves significantly with no regression on the sample. "
+        f"Only then write pending_eval.json to {PENDING} (include fix_tasks/regression_tasks/observed). "
+        f"The outer loop will then evaluate your candidate on the full dev set."
+    )
+
+    os.environ.pop("CLAUDECODE", None)
+    saved_key = os.environ.pop("ANTHROPIC_API_KEY", None)  # force subscription auth
+    try:
+        result = claude_wrapper.run(
+            prompt=prompt,
+            model="opus",
+            allowed_tools=PROPOSER_TOOLS,
+            skills=[str(SKILL_DIR)],
+            cwd=str(ROOT),
+            log_dir=str(LOGS_DIR / "proposer_sessions"),
+            name=f"iter{iteration}",
+            timeout_seconds=cfg["propose_timeout"],
+            effort="max",
+        )
+    finally:
+        if saved_key:
+            os.environ["ANTHROPIC_API_KEY"] = saved_key
+
+    if result.exit_code != 0:
+        print(f"  proposer failed (exit {result.exit_code}): {(result.stderr or '')[:300]}")
+        return []
+    result.show()
+    if not PENDING.exists():
+        print("  proposer wrote no pending_eval.json")
+        return []
+    return json.loads(PENDING.read_text()).get("candidates", [])
+
+
+def validate_candidate(name: str) -> bool:
+    """Import-check a candidate harness module."""
+    import subprocess
+
+    r = subprocess.run(
+        ["uv", "run", "python", "-c", f"from agents.{name} import Harness; Harness()"],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    if r.returncode != 0:
+        print(f"  import FAIL {name}: {(r.stderr or '')[-300:]}")
+    return r.returncode == 0
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="Meta-harness loop for Harvey LAB")
+    p.add_argument("--iterations", type=int, default=5)
+    p.add_argument("--eval-subset", default="dev", help="Split subset to optimize on (dev/search)")
+    p.add_argument("--trials", type=int, default=1)
+    p.add_argument("--parallel", type=int, default=4)
+    p.add_argument("--judge-parallel", type=int, default=6)
+    p.add_argument("--max-turns", type=int, default=200)
+    p.add_argument("--no-sandbox", action="store_true")
+    p.add_argument("--model", default=DEFAULT_MODEL)
+    p.add_argument("--judge-model", default=DEFAULT_JUDGE)
+    p.add_argument("--bill-to", default=DEFAULT_BILL_TO)
+    p.add_argument("--propose-timeout", type=int, default=10800,
+                   help="Proposer session timeout (s); larger now that it runs its own targeted evals")
+    p.add_argument("--skip-baseline", action="store_true")
+    args = p.parse_args()
+
+    _load_env()
+    LOGS_DIR.mkdir(parents=True, exist_ok=True)
+    cfg = {
+        "eval_subset": args.eval_subset,
+        "trials": args.trials,
+        "parallel": args.parallel,
+        "judge_parallel": args.judge_parallel,
+        "max_turns": args.max_turns,
+        "no_sandbox": args.no_sandbox,
+        "model": args.model,
+        "judge_model": args.judge_model,
+        "bill_to": (args.bill_to or None),
+        "propose_timeout": args.propose_timeout,
+    }
+
+    if not args.skip_baseline and not FRONTIER.exists():
+        print(f"[meta] evaluating baseline '{BASELINE}' on {args.eval_subset}")
+        agg = evaluate_harness(BASELINE, iteration=-1, cfg=cfg)
+        fr = update_frontier(BASELINE, agg)
+        log_iteration(0, {"name": BASELINE, "hypothesis": "vanilla baseline"}, agg, fr)
+        print(f"[meta] baseline pooled criterion pass rate: {agg['pooled_criterion_pass_rate']:.1%}")
+
+    for it in range(1, args.iterations + 1):
+        frontier = json.loads(FRONTIER.read_text()) if FRONTIER.exists() else {}
+        print(f"\n[meta] === iteration {it} ===  frontier={frontier.get('best_harness')} @ {frontier.get('best_score', 0):.1%}")
+        if PENDING.exists():
+            PENDING.unlink()
+
+        t0 = time.time()
+        candidates = propose(it, frontier, cfg)
+        print(f"[meta] proposed {len(candidates)} candidate(s) in {time.time() - t0:.0f}s")
+        for c in candidates:
+            name = c.get("name")
+            if not name or not validate_candidate(name):
+                continue
+            print(f"[meta] evaluating candidate '{name}': {c.get('hypothesis', '')[:80]}")
+            agg = evaluate_harness(name, iteration=it, cfg=cfg)
+            fr = update_frontier(name, agg)
+            log_iteration(it, c, agg, fr)
+            delta = agg["pooled_criterion_pass_rate"] - frontier.get("best_score", 0.0)
+            print(
+                f"[meta] '{name}': {agg['pooled_criterion_pass_rate']:.1%} criterion "
+                f"({delta:+.1%} vs frontier), all-pass {agg['all_pass_rate']:.1%}"
+            )
+
+    frontier = json.loads(FRONTIER.read_text()) if FRONTIER.exists() else {}
+    print(f"\n[meta] done. frontier: {frontier.get('best_harness')} @ {frontier.get('best_score', 0):.1%}")
+
+
+if __name__ == "__main__":
+    main()
