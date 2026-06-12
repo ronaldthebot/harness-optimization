@@ -207,7 +207,9 @@ def main() -> None:
     p = argparse.ArgumentParser(description="Sweep a harness over a split subset")
     p.add_argument("--subset", default="dev", help="test/search/dev (default: dev)")
     p.add_argument("--tasks", default=None, help="Comma-separated task ids (overrides --subset)")
-    p.add_argument("--group", default="baseline", help="Run name under results/<split>/<name> (default: baseline)")
+    p.add_argument("--group", default=None,
+                   help="Run name under results/<split>/<name> (default: the harness name, so "
+                        "different --harness values never share a cache dir)")
     p.add_argument("--model", default=DEFAULT_MODEL)
     p.add_argument("--judge-model", default=DEFAULT_JUDGE)
     p.add_argument("--bill-to", default=DEFAULT_BILL_TO)
@@ -220,7 +222,10 @@ def main() -> None:
     p.add_argument("--force", action="store_true", help="Re-run even if a cached scores.json exists")
     args = p.parse_args()
 
-    group = args.group
+    # The run-id (cache key) is keyed by `group`, not the harness. Default the group
+    # to the harness name so an A/B of two harnesses on the same --tasks writes to
+    # distinct dirs instead of the candidate silently reading the baseline's cache.
+    group = args.group or (args.harness or "baseline_vanilla")
     run_benchmark(
         subset=(None if args.tasks else args.subset),
         tasks_arg=args.tasks,

@@ -113,8 +113,16 @@ Keep both slices small — this is the expensive part.
 4. **Implement** `agents/<name>.py` (override the minimum). Smoke-check the import:
   `uv run python -c "from agents.<name> import Harness; Harness()"`.
 5. **Select** the fix slice + regression slice from `splits/task_profile.json` (see above).
-6. **A/B evaluate yourself** (Bash) on those tasks — baseline first (cached, reused across
-  iterations), then your candidate:
+6. **A/B evaluate yourself** (Bash) on those tasks — the current **frontier** harness first
+  (cached, reused across iterations), then your candidate:
+
+```bash
+uv run python benchmark.py --tasks <fix+regr ids> --harness <frontier_name> --no-sandbox --parallel 4
+uv run python benchmark.py --tasks <fix+regr ids> --harness <your_name>   --no-sandbox --parallel 4
+```
+
+   Each `--harness` writes to its own `results/custom/<harness>/…` dir (the group defaults to the
+   harness name), so the candidate is genuinely re-run rather than reading the frontier's cache.
    Compare pooled criterion pass rate on the fix slice and on the regression slice (read the
    per-run `scores.json`, or the printed summary).
 7. **Iterate.** If the fix slice doesn't improve significantly, or the regression slice drops,
