@@ -144,8 +144,9 @@ vanilla baseline) and adds one new mechanism on top. Loop-level safeguards keep 
 
 - **Promotion gate.** Candidates are evaluated on the eval subset with `--trials 3` (averages out
   model noise) and must beat the incumbent's **cost-adjusted** pooled criterion rate by
-  `--min-delta` (1%). The cost term (`--cost-lambda`) docks token-heavy mechanisms so best-of-N /
-  heavy self-review only survive if they genuinely pay off.
+  `--min-delta` (3%, set above the measured ~1.4pp single-trial noise floor so candidates can't win
+  on noise). The cost term (`--cost-lambda`) docks token-heavy mechanisms so best-of-N / heavy
+  self-review only survive if they genuinely pay off.
 - **All-pass guardrail.** Pooled criterion is the dense objective, but a promotion is blocked if
   the (sparse) all-pass rate craters more than `--allpass-tolerance` (5%) below the incumbent.
 - **Leakage audit.** After each proposer session the loop rejects the iteration if it touched the

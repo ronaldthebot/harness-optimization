@@ -243,9 +243,11 @@ def main() -> None:
     p.add_argument("--trials", type=int, default=3,
                    help="Rollouts per task on the eval subset; >1 averages out model noise so a "
                         "lucky single run can't win the frontier")
-    p.add_argument("--min-delta", type=float, default=0.01,
+    p.add_argument("--min-delta", type=float, default=0.03,
                    help="Min pooled-criterion improvement (fraction) over the incumbent required "
-                        "to promote a candidate; guards against single-run noise")
+                        "to promote a candidate. ~3pp sits above the measured dev noise floor "
+                        "(README variance study: single-trial std ~1.4pp, single-task blowups), so "
+                        "candidates must clear noise to be promoted")
     p.add_argument("--cost-lambda", type=float, default=0.02,
                    help=f"Token-cost penalty weight: a harness averaging {COST_REF_TOKENS:,} "
                         "tokens/run is docked this much from its pooled score when promoting")
