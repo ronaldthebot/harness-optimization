@@ -24,6 +24,7 @@ criterion pass rate** (dense); the all-pass rate is the headline but too sparse 
 - Produce exactly ONE new candidate harness per iteration. Never abort or declare the frontier optimal.
 - **One mechanism per candidate.** Identify a specific failure mode from trajectories, then target it. No speculative "and also..." changes.
 - **Anti-overfitting:** no task-specific hints, never reference task names/ids/practice areas in harness *code*. (Selecting specific tasks to *measure* on is fine — that's experiment design, not overfitting — but the harness itself must help a lawyer on MANY unfamiliar matters.)
+- **NEVER touch the held-out test set.** Do not read `results/test/**`, do not inspect or select `test`-split tasks, do not look at test scores/trajectories. The `test` split is for final reporting only; reading it leaks the held-out set and invalidates the result. Work exclusively from `search` (and `dev`).
 - Do NOT modify `run_task.py`, `benchmark.py`, `harness_api.py`, `meta_harness.py`, or any existing candidate. Only create your new `agents/<name>.py` (and prompt/text files it needs).
 
 ## Research (do this — the user asked for it)
@@ -75,8 +76,9 @@ Keep both slices small — this is the expensive part.
 ## Workflow
 
 1. **Analyze.** Read `logs/meta/frontier.json`, `logs/meta/evolution_summary.jsonl`, and several
-   `scores.json` + `transcript.jsonl` under `results/` (e.g. `results/test/baseline/...`,
-   `results/dev/...`, `results/search/...`) — failures and passes. Find the dominant failure mode.
+   `scores.json` + `transcript.jsonl` under `results/dev/`, `results/search/`, `results/custom/`,
+   or `results/bringup-old/` — failures and passes. Find the dominant failure mode.
+   **Do NOT read `results/test/**`** (held-out — leakage).
 2. **Hypothesize.** One falsifiable claim: "<mechanism> raises criterion pass rate because <failure mode>."
 3. **Research** best practices for the mechanism + the legal-work pattern.
 4. **Implement** `agents/<name>.py` (override the minimum). Smoke-check the import:

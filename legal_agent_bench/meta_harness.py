@@ -26,7 +26,7 @@ from dotenv import load_dotenv
 
 import claude_wrapper
 from benchmark import run_benchmark
-from run_task import DEFAULT_BILL_TO, DEFAULT_JUDGE, DEFAULT_MODEL
+from run_task import DEFAULT_BILL_TO, DEFAULT_JUDGE, DEFAULT_MODEL, RESULTS_DIR
 
 ROOT = Path(__file__).resolve().parent
 AGENTS_DIR = ROOT / "agents"
@@ -115,8 +115,8 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
         f"Run history and trajectories:\n"
         f"- frontier: {FRONTIER}\n"
         f"- evolution summary: {SUMMARY}\n"
-        f"- past runs (transcripts/scores): {ROOT / 'results'} "
-        f"(e.g. results/test/baseline, results/dev, results/search, results/custom)\n"
+        f"- past runs (transcripts/scores): results/dev, results/search, results/custom, "
+        f"results/bringup-old (NEVER results/test — held-out, leakage)\n"
         f"- per-task stats for selecting eval tasks: {ROOT / 'splits' / 'task_profile.json'}\n"
         f"- existing candidate harnesses: {AGENTS_DIR}\n\n"
         f"Evaluation is EXPENSIVE — do NOT run the whole search set. Per SKILL.md: implement ONE "
@@ -131,6 +131,13 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
 
     os.environ.pop("CLAUDECODE", None)
     saved_key = os.environ.pop("ANTHROPIC_API_KEY", None)  # force subscription auth
+    # Hard leakage guard: physically hide the held-out test results while the proposer
+    # runs, so it cannot read test trajectories/scores even by accident.
+    test_dir = RESULTS_DIR / "test"
+    hidden_dir = RESULTS_DIR / "_holdout_test_hidden"
+    hid = test_dir.exists()
+    if hid:
+        test_dir.rename(hidden_dir)
     try:
         result = claude_wrapper.run(
             prompt=prompt,
@@ -146,6 +153,8 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
     finally:
         if saved_key:
             os.environ["ANTHROPIC_API_KEY"] = saved_key
+        if hid and hidden_dir.exists():
+            hidden_dir.rename(test_dir)
 
     if result.exit_code != 0:
         print(f"  proposer failed (exit {result.exit_code}): {(result.stderr or '')[:300]}")
