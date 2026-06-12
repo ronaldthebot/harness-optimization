@@ -37,7 +37,9 @@ RESULTS_DIR = LAB_BENCH_ROOT / "results"
 # bounced onto flaky providers (fireworks 504/500 mid-stream). Override --model
 # to change provider, e.g. "...:deepinfra" or "...:novita" (more verbose output).
 DEFAULT_MODEL = "deepseek-ai/DeepSeek-V4-Pro:together"
-DEFAULT_BILL_TO = "HuggingFaceFW-Dev"
+# None -> bill the token owner's own HF account. Set $HF_BILL_TO or pass --bill-to
+# to charge an organization instead.
+DEFAULT_BILL_TO = None
 DEFAULT_JUDGE = "claude-sonnet-4-6"
 
 

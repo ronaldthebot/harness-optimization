@@ -5,7 +5,8 @@ open model in LAB's vanilla harness, compare it against a more sophisticated har
 (Goose), then optimize the harness with the meta-harness loop.
 
 - **Model under eval:** `deepseek-ai/DeepSeek-V4-Pro` via Hugging Face Inference Providers
-  (OpenAI-compatible router), billed to the `HuggingFaceFW-Dev` org via `X-HF-Bill-To`.
+  (OpenAI-compatible router). Bills the token owner's own account by default; set `HF_BILL_TO`
+  (or `--bill-to`) to charge an org via `X-HF-Bill-To`.
 - **Judge:** LAB's default `claude-sonnet-4-6` (Anthropic API key), all-pass rubric scoring.
 - **Metrics:** criterion pass rate (dense, the optimization target) + all-pass rate (headline).
 - **Proposer (meta-harness):** Claude via the CLI subscription (no API key).
@@ -25,7 +26,7 @@ Put credentials in `../.env` (repo root) or `./.env`:
 
 ```
 HF_TOKEN=...            # fine-grained, "Make calls to Inference Providers"
-HF_BILL_TO=HuggingFaceFW-Dev
+# HF_BILL_TO=...        # optional: bill an org; unset = bill your own account
 ANTHROPIC_API_KEY=...   # judge only
 ```
 
