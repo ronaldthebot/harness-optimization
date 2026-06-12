@@ -1,0 +1,32 @@
+[project]
+name = "legal-agent-bench"
+version = "0.1.0"
+description = "Meta-Harness applied to Harvey's Legal Agent Benchmark (LAB): baseline + harness optimization for open models."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    # Vendored harvey-labs is added to sys.path at runtime (see _vendor.py),
+    # so we declare its third-party deps directly here rather than installing
+    # it as an editable package (it ships no build backend).
+    # -- document extraction / generation (read tool + docx/xlsx/pptx skills) --
+    "pdfplumber>=0.10.0",
+    "openpyxl>=3.1.0",
+    "markitdown>=0.1.0",
+    "python-docx>=1.1.0",
+    "python-pptx>=0.6.23",
+    "pandas>=2.0.0",
+    # -- model provider SDKs (judge.py imports all of these at module load) --
+    "anthropic>=0.40.0",
+    "openai>=1.50.0",
+    "google-genai>=1.0.0",
+    "mistralai>=2.0.0",
+    # -- our additions --
+    "huggingface-hub>=0.34.0",
+    "python-dotenv>=1.0.0",
+    "joblib>=1.3.0",
+    "tqdm>=4.66.0",
+    "pyyaml>=6.0.0",
+]
+
+[tool.uv]
+# We keep a single project venv on Python 3.13.
+package = false

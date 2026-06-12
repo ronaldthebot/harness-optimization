@@ -1,0 +1,16 @@
+# Vendored upstream benchmark (clone via scripts/setup.sh)
+vendor/
+
+# uv / venv
+.venv/
+
+# Run outputs and search state
+results/
+logs/
+jobs/
+
+# env
+.env
+
+__pycache__/
+*.pyc
