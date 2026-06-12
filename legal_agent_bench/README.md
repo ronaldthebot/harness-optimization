@@ -65,12 +65,33 @@ floors, context-size-by-tokens, the >1M-token matter, reproducibility) is docume
 
 ```bash
 uv run python benchmark.py --subset dev  --no-sandbox --parallel 4
-uv run python benchmark.py --subset test --no-sandbox --parallel 4 --group baseline-test
+uv run python benchmark.py --subset test --no-sandbox --parallel 4 --group baseline
 ```
 
 Parallel (joblib), cached by deterministic run-id (interrupted sweeps resume), `tqdm`
-progress. Prints and writes `results/_sweeps/<group>.summary.json` with pooled criterion
-pass rate, macro criterion pass rate, and all-pass rate.
+progress. Runs are written to `results/<split>/<name>/<task>/<model>/t<trial>/` and a summary
+to `results/<split>/<name>.summary.json` (pooled criterion pass rate, macro criterion pass
+rate, all-pass rate). `results/` is gitignored.
+
+## Results
+
+### Held-out test baseline — vanilla LAB harness, DeepSeek-V4-Pro:together
+
+100-task held-out `test` split, 1 trial, `claude-sonnet-4-6` judge (run `2026-06-12`):
+
+| metric | value |
+|---|---|
+| pooled criterion pass rate | **58.9%** (3,692 / 6,265) |
+| macro criterion pass rate | 61.7% |
+| all-pass rate | **0.0%** (0 / 100) |
+| pooled excl. the 1.58M-token matter | 59.7% |
+| run errors | 1 / 100 (a 400 BadRequest on an over-long request) |
+
+0% all-pass is expected on this hard, extreme-inclusive set (cf. Harvey: even frontier models
+complete <10% end-to-end). The 0%-score cluster is dominated by drafting / multi-deliverable /
+"build-library" tasks that produce no or incomplete deliverables — the failure mode the Tier-1
+harness ideas (completion gate, file-format pipeline) target. The >1M-token matter overflows
+DeepSeek's context (0/82) and is reported separately so it doesn't distort the aggregate.
 
 ## Comparison harness (Goose)
 

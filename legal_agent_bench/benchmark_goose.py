@@ -20,12 +20,10 @@ from agents.goose_harness.run_goose import run_goose_task
 from benchmark import _aggregate, _load_subset
 from run_task import DEFAULT_BILL_TO, DEFAULT_JUDGE, DEFAULT_MODEL, RESULTS_DIR
 
-SUMMARY_DIR = RESULTS_DIR / "_sweeps"
 
-
-def _run_unit(task_id: str, *, group: str, model: str, judge_model: str, bill_to: str | None,
-              judge_parallel: int, timeout_s: int, force: bool) -> dict:
-    run_id = f"_sweeps/{group}/{task_id}/goose/t0"
+def _run_unit(task_id: str, *, subset_dir: str, group: str, model: str, judge_model: str,
+              bill_to: str | None, judge_parallel: int, timeout_s: int, force: bool) -> dict:
+    run_id = f"{subset_dir}/{group}/{task_id}/goose/t0"
     scores_path = RESULTS_DIR / run_id / "scores.json"
     if scores_path.exists() and not force:
         s = json.loads(scores_path.read_text())
@@ -47,7 +45,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description="Sweep the Goose harness over a split subset")
     p.add_argument("--subset", default="dev")
     p.add_argument("--tasks", default=None)
-    p.add_argument("--group", default=None)
+    p.add_argument("--group", default="goose")
     p.add_argument("--model", default=DEFAULT_MODEL)
     p.add_argument("--judge-model", default=DEFAULT_JUDGE)
     p.add_argument("--bill-to", default=DEFAULT_BILL_TO)
@@ -57,15 +55,16 @@ def main() -> None:
     p.add_argument("--force", action="store_true")
     args = p.parse_args()
 
-    group = args.group or f"goose-{args.subset}"
+    group = args.group
+    subset_dir = (None if args.tasks else args.subset) or "custom"
     task_ids = _load_subset(None if args.tasks else args.subset, args.tasks)
-    print(f"[goose-bench] group={group} model={args.model} tasks={len(task_ids)} parallel={args.parallel}")
+    print(f"[goose-bench] split={subset_dir} group={group} model={args.model} tasks={len(task_ids)} parallel={args.parallel}")
 
     results = list(
         tqdm(
             Parallel(n_jobs=args.parallel, backend="threading", return_as="generator")(
                 delayed(_run_unit)(
-                    t, group=group, model=args.model, judge_model=args.judge_model,
+                    t, subset_dir=subset_dir, group=group, model=args.model, judge_model=args.judge_model,
                     bill_to=(args.bill_to or None), judge_parallel=args.judge_parallel,
                     timeout_s=args.timeout, force=args.force,
                 )
@@ -88,8 +87,9 @@ def main() -> None:
             for r in results
         ],
     }
-    SUMMARY_DIR.mkdir(parents=True, exist_ok=True)
-    out = SUMMARY_DIR / f"{group}.summary.json"
+    summary_dir = RESULTS_DIR / subset_dir
+    summary_dir.mkdir(parents=True, exist_ok=True)
+    out = summary_dir / f"{group}.summary.json"
     out.write_text(json.dumps(summary, indent=2))
 
     print("\n" + "=" * 64)

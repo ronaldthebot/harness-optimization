@@ -3,10 +3,12 @@
 Parallelizes task runs (IO-bound: HF router + judge) with joblib, caches by a
 deterministic run-id (so interrupted sweeps resume), and writes a JSON summary.
 
+Writes runs to results/<split>/<name>/<task>/<model>/t<trial>/ and a summary to
+results/<split>/<name>.summary.json.
+
 Usage:
     uv run python benchmark.py --subset dev --no-sandbox --parallel 4
-    uv run python benchmark.py --subset dev --trials 1 --parallel 6
-    uv run python benchmark.py --subset test --trials 3 --group baseline-test
+    uv run python benchmark.py --subset test --no-sandbox --parallel 4 --group baseline
 """
 
 from __future__ import annotations
@@ -22,7 +24,6 @@ from tqdm import tqdm
 from run_task import DEFAULT_BILL_TO, DEFAULT_JUDGE, DEFAULT_MODEL, RESULTS_DIR, run_one, score_run
 
 SPLIT_PATH = Path(__file__).resolve().parent / "splits" / "lab_split.json"
-SUMMARY_DIR = RESULTS_DIR / "_sweeps"
 
 
 def _load_subset(subset: str | None, tasks_arg: str | None) -> list[str]:
@@ -38,6 +39,7 @@ def _run_unit(
     task_id: str,
     trial: int,
     *,
+    subset_dir: str,
     group: str,
     model: str,
     judge_model: str,
@@ -50,7 +52,8 @@ def _run_unit(
 ) -> dict:
     """Run+score one (task, trial), reusing a cached scores.json when present."""
     model_short = model.split("/")[-1].replace(".", "-").replace(":", "-")
-    run_id = f"_sweeps/{group}/{task_id}/{model_short}/t{trial}"
+    # results/{split}/{name}/{task}/{model}/t{trial}
+    run_id = f"{subset_dir}/{group}/{task_id}/{model_short}/t{trial}"
     scores_path = RESULTS_DIR / run_id / "scores.json"
 
     if scores_path.exists() and not force:
@@ -122,6 +125,7 @@ def run_benchmark(
     force: bool,
 ) -> dict:
     task_ids = _load_subset(subset, tasks_arg)
+    subset_dir = subset or "custom"
     if not no_sandbox:
         # Bring the podman machine up ONCE so concurrent runs never trigger
         # competing `podman machine start` calls (which wedge the macOS VM).
@@ -141,6 +145,7 @@ def run_benchmark(
                 delayed(_run_unit)(
                     t,
                     trial,
+                    subset_dir=subset_dir,
                     group=group,
                     model=model,
                     judge_model=judge_model,
@@ -183,8 +188,9 @@ def run_benchmark(
             for r in results
         ],
     }
-    SUMMARY_DIR.mkdir(parents=True, exist_ok=True)
-    out = SUMMARY_DIR / f"{group}.summary.json"
+    summary_dir = RESULTS_DIR / subset_dir
+    summary_dir.mkdir(parents=True, exist_ok=True)
+    out = summary_dir / f"{group}.summary.json"
     out.write_text(json.dumps(summary, indent=2))
 
     print("\n" + "=" * 64)
@@ -201,7 +207,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description="Sweep a harness over a split subset")
     p.add_argument("--subset", default="dev", help="test/search/dev (default: dev)")
     p.add_argument("--tasks", default=None, help="Comma-separated task ids (overrides --subset)")
-    p.add_argument("--group", default=None, help="Sweep name (output namespace). Default: baseline-<subset>")
+    p.add_argument("--group", default="baseline", help="Run name under results/<split>/<name> (default: baseline)")
     p.add_argument("--model", default=DEFAULT_MODEL)
     p.add_argument("--judge-model", default=DEFAULT_JUDGE)
     p.add_argument("--bill-to", default=DEFAULT_BILL_TO)
@@ -214,7 +220,7 @@ def main() -> None:
     p.add_argument("--force", action="store_true", help="Re-run even if a cached scores.json exists")
     args = p.parse_args()
 
-    group = args.group or f"baseline-{args.subset}"
+    group = args.group
     run_benchmark(
         subset=(None if args.tasks else args.subset),
         tasks_arg=args.tasks,
