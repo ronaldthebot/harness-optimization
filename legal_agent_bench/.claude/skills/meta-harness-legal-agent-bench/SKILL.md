@@ -26,7 +26,7 @@ criterion pass rate** (dense); the all-pass rate is the headline but too sparse 
 - **One mechanism per candidate.** Identify a specific failure mode from trajectories, then target it. No speculative "and also..." changes.
 - **Anti-overfitting:** no task-specific hints, never reference task names/ids/practice areas in harness *code*. (Selecting specific tasks to *measure* on is fine — that's experiment design, not overfitting — but the harness itself must help a lawyer on MANY unfamiliar matters.)
 - **NEVER touch the held-out test set.** Do not read `results/test/`**, do not inspect or select `test`-split tasks, do not look at test scores/trajectories. The `test` split is for final reporting only; reading it leaks the held-out set and invalidates the result. Work exclusively from `search` (and `dev`).
-- Do NOT modify `run_task.py`, `benchmark.py`, `harness_api.py`, `meta_harness.py`, or any existing candidate. Only create your new `agents/<name>.py` (and prompt/text files it needs).
+- Do NOT modify `run_task.py`, `benchmark.py`, `harness_api.py`, `meta_harness.py`, or any existing candidate. Only create your new `agents/<name>.py` (and prompt/text files it needs). You may *subclass* (import from) an existing candidate — that's how mechanisms compound — but never edit one in place.
 
 ## Research
 
@@ -38,18 +38,26 @@ in the candidate's `changes` field.
 
 ## The candidate-harness API
 
-A candidate is `agents/<snake_name>.py` defining `class Harness(BaseHarness)`. Override any of:
+A candidate is `agents/<snake_name>.py` defining a `Harness` class. **Subclass the current
+FRONTIER harness, not `BaseHarness`**, so your one new mechanism *stacks on top of* every prior
+win — improvements must compound, not compete. The prompt tells you the frontier name; subclass its
+module (and only fall back to `BaseHarness` when the frontier IS `baseline_vanilla`):
 
 ```python
-from harness_api import BaseHarness
+from agents.<frontier_name> import Harness as Parent   # the current frontier
+# (when frontier == baseline_vanilla:  from harness_api import BaseHarness as Parent)
 
-class Harness(BaseHarness):
+class Harness(Parent):
+    # Override ONLY the hook your new mechanism needs; inherit the rest from the frontier.
     def skills(self) -> list[str] | None: ...           # LAB skill manuals; None = all
     def tools(self) -> list[dict]: ...                   # tool schema (default: LAB's 6)
     def system_prompt(self, task: dict, skill_names: list[str]) -> str: ...
     def run(self, *, adapter, system_prompt, user_prompt, tool_executor,
             tools, max_turns, transcript_path) -> dict: ...   # the agent loop
 ```
+
+When you override a hook, call `super().<hook>(...)` and augment it where you can, so the frontier's
+behaviour is preserved rather than thrown away.
 
 - `BaseHarness` defaults reproduce vanilla LAB. Read `harness_api.py` and `agents/baseline_vanilla.py`.
 - To change the loop (compaction, extra tools), override `run()` and call

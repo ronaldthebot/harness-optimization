@@ -140,11 +140,15 @@ def log_iteration(iteration: int, candidate: dict, agg: dict, frontier: dict) ->
 
 def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
     """Call the Claude subscription proposer to write a new candidate harness."""
+    best = frontier.get("best_harness") or BASELINE
     prompt = (
         f"Run iteration {iteration} of the LAB meta-harness loop.\n"
         f"Model under eval: {cfg['model']} (fixed).\n"
-        f"Current frontier: {frontier.get('best_harness')} @ "
-        f"{frontier.get('best_score', 0):.1%} pooled criterion pass rate (on dev).\n\n"
+        f"Current frontier: {best} @ "
+        f"{frontier.get('best_score', 0):.1%} pooled criterion pass rate (on dev).\n"
+        f"**Subclass the frontier harness ({best})** in your new agents/<name>.py so your ONE "
+        f"new mechanism compounds on top of it (only fall back to BaseHarness if the frontier is "
+        f"{BASELINE}). A/B your candidate against {best}, not the vanilla baseline.\n\n"
         f"Run history and trajectories:\n"
         f"- frontier: {FRONTIER}\n"
         f"- evolution summary: {SUMMARY}\n"
@@ -154,8 +158,9 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
         f"- existing candidate harnesses: {AGENTS_DIR}\n\n"
         f"Evaluation is EXPENSIVE — do NOT run the whole search set. Per SKILL.md: implement ONE "
         f"candidate, then use task_profile.json to pick a small fix slice (search tasks where it "
-        f"should help) + a small regression sample, and A/B them yourself with:\n"
-        f"  uv run python benchmark.py --tasks <ids> --harness baseline_vanilla --no-sandbox --parallel 4\n"
+        f"should help) + a small regression sample, and A/B them yourself (each --harness writes "
+        f"to its own results dir, so no cache collision):\n"
+        f"  uv run python benchmark.py --tasks <ids> --harness {best} --no-sandbox --parallel 4\n"
         f"  uv run python benchmark.py --tasks <ids> --harness <name> --no-sandbox --parallel 4\n"
         f"Iterate until the fix slice improves significantly with no regression on the sample. "
         f"Only then write pending_eval.json to {PENDING} (include fix_tasks/regression_tasks/observed). "
