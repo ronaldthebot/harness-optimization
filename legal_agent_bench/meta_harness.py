@@ -67,10 +67,18 @@ def evaluate_harness(harness: str, *, iteration: int, cfg: dict) -> dict:
     return summary["aggregate"]
 
 
-def update_frontier(harness: str, agg: dict) -> dict:
+def update_frontier(harness: str, agg: dict, cfg: dict) -> dict:
+    """Promote ``harness`` to the frontier iff it clears the promotion gate.
+
+    Promotion requires the pooled criterion pass rate to beat the incumbent by at
+    least ``cfg['min_delta']`` (a margin against single-run noise). The first/seed
+    harness (empty frontier) always installs.
+    """
     frontier = json.loads(FRONTIER.read_text()) if FRONTIER.exists() else {}
     score = agg["pooled_criterion_pass_rate"]
-    if score > frontier.get("best_score", -1.0):
+    incumbent = frontier.get("best_score", -1.0)
+    seeding = not frontier
+    if seeding or score > incumbent + cfg["min_delta"]:
         frontier = {
             "best_harness": harness,
             "best_score": score,
@@ -202,7 +210,12 @@ def main() -> None:
     p = argparse.ArgumentParser(description="Meta-harness loop for Harvey LAB")
     p.add_argument("--iterations", type=int, default=5)
     p.add_argument("--eval-subset", default="dev", help="Split subset to optimize on (dev/search)")
-    p.add_argument("--trials", type=int, default=1)
+    p.add_argument("--trials", type=int, default=3,
+                   help="Rollouts per task on the eval subset; >1 averages out model noise so a "
+                        "lucky single run can't win the frontier")
+    p.add_argument("--min-delta", type=float, default=0.01,
+                   help="Min pooled-criterion improvement (fraction) over the incumbent required "
+                        "to promote a candidate; guards against single-run noise")
     p.add_argument("--parallel", type=int, default=4)
     p.add_argument("--judge-parallel", type=int, default=6)
     p.add_argument("--max-turns", type=int, default=200)
@@ -228,25 +241,27 @@ def main() -> None:
         "judge_model": args.judge_model,
         "bill_to": (args.bill_to or None),
         "propose_timeout": args.propose_timeout,
+        "min_delta": args.min_delta,
     }
 
     # Seed the frontier with the baseline on the eval subset. Only run it if it hasn't
     # been computed yet; reuse the cached summary otherwise.
     baseline_summary = RESULTS_DIR / args.eval_subset / "baseline.summary.json"
+    cached = json.loads(baseline_summary.read_text()) if baseline_summary.exists() else None
     if args.skip_baseline:
         pass
     elif FRONTIER.exists():
         print("[meta] frontier already exists — skipping baseline eval.")
-    elif baseline_summary.exists():
-        agg = json.loads(baseline_summary.read_text())["aggregate"]
-        fr = update_frontier(BASELINE, agg)
+    elif cached and cached["trials"] == args.trials:
+        agg = cached["aggregate"]
+        fr = update_frontier(BASELINE, agg, cfg)
         log_iteration(0, {"name": BASELINE, "hypothesis": "vanilla baseline"}, agg, fr)
-        print(f"[meta] cached baseline at {baseline_summary} — skipping baseline eval "
-              f"(pooled {agg['pooled_criterion_pass_rate']:.1%}).")
+        print(f"[meta] cached baseline at {baseline_summary} ({args.trials} trials) — skipping "
+              f"baseline eval (pooled {agg['pooled_criterion_pass_rate']:.1%}).")
     else:
-        print(f"[meta] evaluating baseline '{BASELINE}' on {args.eval_subset}")
+        print(f"[meta] evaluating baseline '{BASELINE}' on {args.eval_subset} ({args.trials} trials)")
         agg = evaluate_harness(BASELINE, iteration=-1, cfg=cfg)
-        fr = update_frontier(BASELINE, agg)
+        fr = update_frontier(BASELINE, agg, cfg)
         log_iteration(0, {"name": BASELINE, "hypothesis": "vanilla baseline"}, agg, fr)
         print(f"[meta] baseline pooled criterion pass rate: {agg['pooled_criterion_pass_rate']:.1%}")
 
@@ -265,7 +280,7 @@ def main() -> None:
                 continue
             print(f"[meta] evaluating candidate '{name}': {c.get('hypothesis', '')[:80]}")
             agg = evaluate_harness(name, iteration=it, cfg=cfg)
-            fr = update_frontier(name, agg)
+            fr = update_frontier(name, agg, cfg)
             log_iteration(it, c, agg, fr)
             delta = agg["pooled_criterion_pass_rate"] - frontier.get("best_score", 0.0)
             print(
