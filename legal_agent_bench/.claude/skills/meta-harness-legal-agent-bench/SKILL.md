@@ -26,7 +26,7 @@ criterion pass rate** (dense); the all-pass rate is the headline but too sparse 
 - **One mechanism per candidate.** Identify a specific failure mode from trajectories, then target it. No speculative "and also..." changes.
 - **Anti-overfitting:** no task-specific hints, never reference task names/ids/practice areas in harness *code*. (Selecting specific tasks to *measure* on is fine — that's experiment design, not overfitting — but the harness itself must help a lawyer on MANY unfamiliar matters.)
 - **NEVER touch the held-out test set.** Do not read `results/test/`**, do not inspect or select `test`-split tasks, do not look at test scores/trajectories. The `test` split is for final reporting only; reading it leaks the held-out set and invalidates the result. Work exclusively from `search` (and `dev`).
-- Do NOT modify `run_task.py`, `benchmark.py`, `harness_api.py`, `meta_harness.py`, or any existing candidate. Only create your new `agents/<name>.py` (and prompt/text files it needs). You may *subclass* (import from) an existing candidate — that's how mechanisms compound — but never edit one in place.
+- Do NOT modify `run_task.py`, `benchmark.py`, `harness_api.py`, `meta_harness.py`, or any existing candidate. Only create your new `agents/<name>.py` (and prompt/text files it needs). You *copy* the frontier candidate's file to your new name and adapt the copy — that's how mechanisms compound — but never edit an existing candidate in place.
 
 ## Research
 
@@ -38,26 +38,34 @@ in the candidate's `changes` field.
 
 ## The candidate-harness API
 
-A candidate is `agents/<snake_name>.py` defining a `Harness` class. **Subclass the current
-FRONTIER harness, not `BaseHarness`**, so your one new mechanism *stacks on top of* every prior
-win — improvements must compound, not compete. The prompt tells you the frontier name; subclass its
-module (and only fall back to `BaseHarness` when the frontier IS `baseline_vanilla`):
+A candidate is `agents/<snake_name>.py` defining `class Harness(BaseHarness)`.
+
+**To make wins compound, COPY the current frontier harness and adapt it — do not start from
+scratch.** The prompt tells you the frontier name. Copy its file (and any prompt/skill/helper files
+it reads) to your new name, then edit your ONE new mechanism directly into the copy:
+
+```bash
+cp agents/<frontier_name>.py agents/<your_name>.py    # then edit <your_name>.py
+```
+
+This way every prior win is already in the file and your change simply stacks on top — no
+subclassing indirection, and loop-level mechanisms (compaction + a new tool + self-review) coexist
+in one place. (If the frontier is `baseline_vanilla` it's an empty subclass — start from it and add
+your mechanism.) Keep the class named `Harness`. If the frontier reads sibling prompt/text files,
+reuse them in place (read-only) or copy+rename them if your change edits their content.
+
+Overridable hooks:
 
 ```python
-from agents.<frontier_name> import Harness as Parent   # the current frontier
-# (when frontier == baseline_vanilla:  from harness_api import BaseHarness as Parent)
+from harness_api import BaseHarness
 
-class Harness(Parent):
-    # Override ONLY the hook your new mechanism needs; inherit the rest from the frontier.
+class Harness(BaseHarness):
     def skills(self) -> list[str] | None: ...           # LAB skill manuals; None = all
     def tools(self) -> list[dict]: ...                   # tool schema (default: LAB's 6)
     def system_prompt(self, task: dict, skill_names: list[str]) -> str: ...
     def run(self, *, adapter, system_prompt, user_prompt, tool_executor,
             tools, max_turns, transcript_path) -> dict: ...   # the agent loop
 ```
-
-When you override a hook, call `super().<hook>(...)` and augment it where you can, so the frontier's
-behaviour is preserved rather than thrown away.
 
 - `BaseHarness` defaults reproduce vanilla LAB. Read `harness_api.py` and `agents/baseline_vanilla.py`.
 - To change the loop (compaction, extra tools), override `run()` and call
@@ -122,8 +130,8 @@ Keep both slices small — this is the expensive part.
   `scores.json` + `transcript.jsonl` under `results/dev/` or`results/search/` — failures and passes. Find the dominant failure mode.  **Do NOT read** `results/test/`** (held-out — leakage).
 2. **Hypothesize.** One falsifiable claim: " raises criterion pass rate because ."
 3. **Research** best practices for the mechanism + the legal-work pattern.
-4. **Implement** `agents/<name>.py` (override the minimum). Smoke-check the import:
-  `uv run python -c "from agents.<name> import Harness; Harness()"`.
+4. **Implement.** Copy the frontier file to `agents/<name>.py` and edit in your one mechanism.
+  Smoke-check the import: `uv run python -c "from agents.<name> import Harness; Harness()"`.
 5. **Select** the fix slice + regression slice from `splits/task_profile.json` (see above).
 6. **A/B evaluate yourself** (Bash) on those tasks — the current **frontier** harness first
   (cached, reused across iterations), then your candidate:
