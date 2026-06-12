@@ -35,6 +35,7 @@ SKILL_DIR = ROOT / ".claude" / "skills" / "meta-harness-legal-agent-bench"
 FRONTIER = LOGS_DIR / "frontier.json"
 SUMMARY = LOGS_DIR / "evolution_summary.jsonl"
 PENDING = LOGS_DIR / "pending_eval.json"
+SPLIT_PATH = ROOT / "splits" / "lab_split.json"
 
 BASELINE = "baseline_vanilla"
 PROPOSER_TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "Bash", "Agent", "WebSearch", "WebFetch"]
@@ -165,11 +166,16 @@ def _touched_test(result) -> bool:
     """True if any proposer tool call read/ran against the held-out test split.
 
     Robust (no filesystem mutation): scans logged tool-call inputs and file reads for
-    references to results/test or a `test` subset selection. The substantive protection
-    is that the loop never uses test for any decision (frontier is dev-based) and the
-    harness must stay general; this just flags an accidental peek so we can drop it.
+    (a) the results/test dir or a `test` subset selection, and (b) any held-out
+    test-split *task id* — which catches reading a test task's files directly under
+    vendor/ or selecting it with --tasks, not just the results dir. The substantive
+    protection is that the loop never uses test for any decision (frontier is
+    dev-based) and the harness must stay general; this flags an accidental peek so we
+    can drop the iteration.
     """
-    needles = ("results/test/", "results\\test\\", "--subset test", "subset=test")
+    needles = ["results/test/", "results\\test\\", "--subset test", "subset=test"]
+    if SPLIT_PATH.exists():
+        needles += json.loads(SPLIT_PATH.read_text())["test"]
     blobs = [json.dumps(getattr(tc, "input", {}), default=str) for tc in result.tool_calls]
     blobs += list(getattr(result, "files_read", {}) or {})
     hay = "\n".join(blobs)
