@@ -93,6 +93,27 @@ complete <10% end-to-end). The 0%-score cluster is dominated by drafting / multi
 harness ideas (completion gate, file-format pipeline) target. The >1M-token matter overflows
 DeepSeek's context (0/82) and is reported separately so it doesn't distort the aggregate.
 
+### Cross-trial variance (10 dev tasks × 3 trials, temperature 0)
+
+| trial | pooled criterion | all-pass |
+|---|---|---|
+| t0 | 72.9% | 0/10 |
+| t1 | 76.2% | 0/10 |
+| t2 | 74.9% | 0/10 |
+
+- **Aggregate pooled criterion pass rate is stable**: mean 74.7%, **std 1.36pp, range 3.3pp** —
+  so a single trial is sufficient for the pooled headline on a 100-task split.
+- **Per-task variance is large** (mean across-trial range 24pp, max 84pp), but it's driven by
+  occasional **catastrophic single-trial blowups**, not smooth noise: 2 of 10 tasks had one trial
+  collapse to 0% — one from an **invalid-JSON large `write` tool-call** (provider `400`), one from
+  **finishing without writing the deliverable**. Both are specific, harness-fixable failure modes.
+- **all-pass is a stable 0** here and is the noisiest metric in general; it benefits most from
+  fixing the tail blowups (completion gate, robust file-format writes), which raise the mean *and*
+  cut the variance.
+- Implication for the meta-harness loop on `dev` (1 trial): a candidate's pooled improvement
+  should clear roughly **>3–5pp** to be confidently real, and watch for single-task flips driving
+  the delta.
+
 ## Comparison harness (Goose)
 
 ```bash

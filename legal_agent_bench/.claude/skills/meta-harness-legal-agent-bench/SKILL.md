@@ -1,7 +1,8 @@
 ---
-name: meta-harness-legal-agent-bench
+
+## name: meta-harness-legal-agent-bench
+
 description: Run one iteration of harness evolution for Harvey's Legal Agent Benchmark (LAB).
----
 
 # Meta-Harness (Harvey LAB)
 
@@ -24,17 +25,16 @@ criterion pass rate** (dense); the all-pass rate is the headline but too sparse 
 - Produce exactly ONE new candidate harness per iteration. Never abort or declare the frontier optimal.
 - **One mechanism per candidate.** Identify a specific failure mode from trajectories, then target it. No speculative "and also..." changes.
 - **Anti-overfitting:** no task-specific hints, never reference task names/ids/practice areas in harness *code*. (Selecting specific tasks to *measure* on is fine — that's experiment design, not overfitting — but the harness itself must help a lawyer on MANY unfamiliar matters.)
-- **NEVER touch the held-out test set.** Do not read `results/test/**`, do not inspect or select `test`-split tasks, do not look at test scores/trajectories. The `test` split is for final reporting only; reading it leaks the held-out set and invalidates the result. Work exclusively from `search` (and `dev`).
+- **NEVER touch the held-out test set.** Do not read `results/test/`**, do not inspect or select `test`-split tasks, do not look at test scores/trajectories. The `test` split is for final reporting only; reading it leaks the held-out set and invalidates the result. Work exclusively from `search` (and `dev`).
 - Do NOT modify `run_task.py`, `benchmark.py`, `harness_api.py`, `meta_harness.py`, or any existing candidate. Only create your new `agents/<name>.py` (and prompt/text files it needs).
 
-## Research (do this — the user asked for it)
+## Research
 
 Use `WebSearch`/`WebFetch` to look up **best practices in (a) agent/harness optimization**
 (context compaction, memory, retrieval, planning, tool-use scaffolding for long-horizon agents)
 and **(b) how lawyers actually do this kind of legal work** (diligence memos, issue-spotting,
 drafting checklists). Fold concrete, general techniques into your mechanism. Cite what you used
-in the candidate's `changes` field. (Deferred: CourtListener MCP / live web research is future
-work — agent runs are closed-universe. See `FUTURE_WORK.md`.)
+in the candidate's `changes` field.
 
 ## The candidate-harness API
 
@@ -53,34 +53,41 @@ class Harness(BaseHarness):
 
 - `BaseHarness` defaults reproduce vanilla LAB. Read `harness_api.py` and `agents/baseline_vanilla.py`.
 - To change the loop (e.g. compaction), override `run()`. Copy `harness.agent_loop.run_agent`'s
-  logic into your file rather than importing private helpers you need to change.
+logic into your file rather than importing private helpers you need to change.
 - `run()` MUST return a dict with: `turn_count`, `input_tokens`, `output_tokens`,
-  `wall_clock_seconds`, `finished_cleanly`, `tool_metrics` (use `tool_executor.get_metrics()`),
-  and optionally `context_overflow`.
+`wall_clock_seconds`, `finished_cleanly`, `tool_metrics` (use `tool_executor.get_metrics()`),
+and optionally `context_overflow`.
 
-## What you can build into the harness (wide latitude)
+## What you can build into the harness
 
-The harness is arbitrary Python around the fixed model. Beyond prompt/skills/loop tweaks you may:
+The harness is arbitrary Python around the fixed model. The items below are **illustrative ideas,
+not a checklist** — invent other mechanisms too. Whatever you try, **A/B-test every change
+carefully on a representative sample of `search` tasks that the change could affect** (see
+"Selecting tasks" below) before keeping it; only changes with a real, regression-free improvement
+survive. Beyond prompt/skills/loop tweaks you may:
 
 - **Add or edit tools.** Override `tools()` to add a tool schema, and dispatch it in your `run()`
-  loop: handle your new tool yourself, pass the rest to `tool_executor.execute(name, args)`.
+loop: handle your new tool yourself, pass the rest to `tool_executor.execute(name, args)`.
 - **Add a Google/web search tool (Serper).** You may pull in *additional outside context* when a
-  task needs it (statutes, regulations, precedent — esp. `research`-type matters). `SERPER_API_KEY`
-  is in the environment; POST `https://google.serper.dev/search` with header `X-API-KEY` and JSON
-  `{"q": "..."}`. Expose it as a `web_search` tool the model can call (and you may also web-search
-  in your own analysis to ground the design). Keep it optional/general so it helps rather than adds
-  noise on closed-universe tasks.
+task needs it (statutes, regulations, precedent — esp. `research`-type matters). `SERPER_API_KEY`
+is in the environment; POST `https://google.serper.dev/search` with header `X-API-KEY` and JSON
+`{"q": "..."}`. Expose it as a `web_search` tool the model can call. Keep it optional/general so it helps rather than adds noise on closed-universe tasks.
 - **Add task-type skills.** Write new skill manuals (markdown) — a diligence-memo playbook, an
-  issue-spotting checklist, an extraction schema — and load them into the system prompt for the
-  relevant `work_type`. General per task *type*, never per specific task.
+issue-spotting checklist, an extraction schema — and load them into the system prompt for the
+relevant `work_type`. General per task *type*, never per specific task.
 - **Runtime self-review (revise-after-check).** Write a judge/review prompt and call the model on
-  its own draft at runtime: grade the deliverable against a generic legal-review rubric
-  (completeness, every issue flagged with section ref, severity, dollar amounts, recommendations,
+its own draft at runtime: grade the deliverable against a generic legal-review rubric
+(completeness, every issue flagged with section ref, severity, dollar amounts, recommendations,
   required sections, correct filenames/format), then have it revise. Strong, Harvey-validated lever
   — distinct from the eval judge; runs inside `run()` before finishing.
+- **Generate-and-select (best-of-N + refine).** Have the model produce several candidate
+  solutions/drafts, run each through the runtime review, then keep and **refine the most promising
+  one**. Useful for hard drafting/analysis tasks where a single first attempt is unreliable. (Mind
+  the token/cost budget; a small N is usually enough.)
 
 Put these in your candidate file (+ any helper/prompt/skill files). Tool execution must be robust:
-always return a string result; never let an exception escape the loop.
+always return a string result; never let an exception escape the loop. Remember: these are
+examples — the goal is any general mechanism that improves the harness, validated by A/B testing.
 
 ## Selecting tasks with the profile stats
 
@@ -89,35 +96,29 @@ always return a string result; never let an exception escape the loop.
 Use it to pick, **from the `search` split only** (never `test`):
 
 - a **fix slice** (~5–8 tasks) where your mechanism should help most. Match the slice to the
-  mechanism, e.g.: compaction → highest `est_tokens`; completion/stop-hook → tasks that
-  previously produced no/incomplete deliverable or have many `n_deliverables`; xlsx handling →
-  `has_xlsx_deliverable`; long rubrics → high `n_criteria`.
+mechanism, e.g.: compaction → highest `est_tokens`; completion/stop-hook → tasks that
+previously produced no/incomplete deliverable or have many `n_deliverables`; xlsx handling →
+`has_xlsx_deliverable`; long rubrics → high `n_criteria`.
 - a **regression slice** (~5–8 tasks) — a small representative sample across work_types / areas /
-  sizes (mostly *not* in the fix slice) to catch collateral damage.
+sizes (mostly *not* in the fix slice) to catch collateral damage.
 
 Keep both slices small — this is the expensive part.
 
 ## Workflow
 
 1. **Analyze.** Read `logs/meta/frontier.json`, `logs/meta/evolution_summary.jsonl`, and several
-   `scores.json` + `transcript.jsonl` under `results/dev/`, `results/search/`, `results/custom/`,
-   or `results/bringup-old/` — failures and passes. Find the dominant failure mode.
-   **Do NOT read `results/test/**`** (held-out — leakage).
-2. **Hypothesize.** One falsifiable claim: "<mechanism> raises criterion pass rate because <failure mode>."
+  `scores.json` + `transcript.jsonl` under `results/dev/` or`results/search/` — failures and passes. Find the dominant failure mode.  **Do NOT read** `results/test/`** (held-out — leakage).
+2. **Hypothesize.** One falsifiable claim: " raises criterion pass rate because ."
 3. **Research** best practices for the mechanism + the legal-work pattern.
 4. **Implement** `agents/<name>.py` (override the minimum). Smoke-check the import:
-   `uv run python -c "from agents.<name> import Harness; Harness()"`.
+  `uv run python -c "from agents.<name> import Harness; Harness()"`.
 5. **Select** the fix slice + regression slice from `splits/task_profile.json` (see above).
 6. **A/B evaluate yourself** (Bash) on those tasks — baseline first (cached, reused across
-   iterations), then your candidate:
-   ```bash
-   uv run python benchmark.py --tasks <id1,id2,...> --harness baseline_vanilla --no-sandbox --parallel 4
-   uv run python benchmark.py --tasks <id1,id2,...> --harness <name>          --no-sandbox --parallel 4
-   ```
+  iterations), then your candidate:
    Compare pooled criterion pass rate on the fix slice and on the regression slice (read the
    per-run `scores.json`, or the printed summary).
 7. **Iterate.** If the fix slice doesn't improve significantly, or the regression slice drops,
-   revise the candidate and re-run step 6. **Only finish when the candidate shows a significant
+  revise the candidate and re-run step 6. **Only finish when the candidate shows a significant
    improvement on the fix slice AND no meaningful regression on the control sample.**
 8. **Write** `pending_eval.json` (path given in the prompt):
 
