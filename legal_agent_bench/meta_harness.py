@@ -93,7 +93,14 @@ def update_frontier(harness: str, agg: dict, cfg: dict) -> dict:
     cand = adjusted_score(agg, cfg)
     incumbent = frontier.get("best_adjusted_score", -1.0)
     seeding = not frontier
-    if seeding or cand > incumbent + cfg["min_delta"]:
+    # Guardrail: pooled criterion is the dense objective, but never promote a candidate
+    # whose (sparse) all-pass rate craters vs the incumbent, even if pooled improves.
+    allpass_ok = agg["all_pass_rate"] >= frontier.get("best_all_pass_rate", -1.0) - cfg["allpass_tolerance"]
+    if not seeding and cand > incumbent + cfg["min_delta"] and not allpass_ok:
+        print(f"  [meta] '{harness}' blocked by all-pass guardrail: all-pass "
+              f"{agg['all_pass_rate']:.1%} < frontier {frontier['best_all_pass_rate']:.1%} "
+              f"- {cfg['allpass_tolerance']:.0%} tolerance.")
+    if seeding or (cand > incumbent + cfg["min_delta"] and allpass_ok):
         frontier = {
             "best_harness": harness,
             "best_score": agg["pooled_criterion_pass_rate"],
@@ -236,6 +243,9 @@ def main() -> None:
     p.add_argument("--cost-lambda", type=float, default=0.02,
                    help=f"Token-cost penalty weight: a harness averaging {COST_REF_TOKENS:,} "
                         "tokens/run is docked this much from its pooled score when promoting")
+    p.add_argument("--allpass-tolerance", type=float, default=0.05,
+                   help="Max allowed drop (fraction) in all-pass rate vs the incumbent before a "
+                        "candidate is blocked from promotion, even if pooled criterion improves")
     p.add_argument("--parallel", type=int, default=4)
     p.add_argument("--judge-parallel", type=int, default=6)
     p.add_argument("--max-turns", type=int, default=200)
@@ -263,6 +273,7 @@ def main() -> None:
         "propose_timeout": args.propose_timeout,
         "min_delta": args.min_delta,
         "cost_lambda": args.cost_lambda,
+        "allpass_tolerance": args.allpass_tolerance,
     }
 
     # Seed the frontier with the baseline on the eval subset. Only run it if it hasn't
