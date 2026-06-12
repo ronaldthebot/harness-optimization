@@ -89,6 +89,12 @@ def _run_unit(
         }
 
 
+def _run_total_tokens(r: dict) -> int:
+    """Total tokens for one run (0 for error runs that never recorded a cost)."""
+    cost = r.get("cost")
+    return (cost["input_tokens"] + cost["output_tokens"]) if cost else 0
+
+
 def _aggregate(results: list[dict]) -> dict:
     total_criteria = sum(r.get("n_criteria", 0) for r in results)
     total_passed = sum(r.get("n_passed", 0) for r in results)
@@ -96,6 +102,7 @@ def _aggregate(results: list[dict]) -> dict:
     n_all_pass = sum(1 for r in results if r.get("all_pass"))
     per_task_rates = [r.get("criterion_pass_rate", 0.0) for r in results]
     errors = [r for r in results if r.get("error")]
+    total_tokens = sum(_run_total_tokens(r) for r in results)
 
     return {
         "n_runs": n_runs,
@@ -105,6 +112,7 @@ def _aggregate(results: list[dict]) -> dict:
         "all_pass_rate": (n_all_pass / n_runs) if n_runs else 0.0,
         "total_criteria": total_criteria,
         "total_passed": total_passed,
+        "mean_total_tokens": (total_tokens / n_runs) if n_runs else 0.0,
     }
 
 

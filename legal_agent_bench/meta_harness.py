@@ -40,6 +40,21 @@ SPLIT_PATH = ROOT / "splits" / "lab_split.json"
 BASELINE = "baseline_vanilla"
 PROPOSER_TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "Bash", "Agent", "WebSearch", "WebFetch"]
 
+#: Token budget at which the cost penalty equals one full `cost_lambda`. A harness
+#: averaging this many tokens/run is docked `cost_lambda` from its pooled score.
+COST_REF_TOKENS = 1_000_000
+
+
+def adjusted_score(agg: dict, cfg: dict) -> float:
+    """Pooled criterion pass rate minus a token-cost penalty.
+
+    The penalty discourages spending (e.g. best-of-N / heavy self-review) tokens for
+    marginal accuracy: a harness using ``COST_REF_TOKENS`` tokens/run loses
+    ``cfg['cost_lambda']`` from its score.
+    """
+    penalty = cfg["cost_lambda"] * (agg["mean_total_tokens"] / COST_REF_TOKENS)
+    return agg["pooled_criterion_pass_rate"] - penalty
+
 
 def _load_env() -> None:
     load_dotenv(ROOT.parent / ".env", override=False)
@@ -70,19 +85,21 @@ def evaluate_harness(harness: str, *, iteration: int, cfg: dict) -> dict:
 def update_frontier(harness: str, agg: dict, cfg: dict) -> dict:
     """Promote ``harness`` to the frontier iff it clears the promotion gate.
 
-    Promotion requires the pooled criterion pass rate to beat the incumbent by at
-    least ``cfg['min_delta']`` (a margin against single-run noise). The first/seed
-    harness (empty frontier) always installs.
+    Promotion requires the **cost-adjusted** pooled criterion pass rate to beat the
+    incumbent by at least ``cfg['min_delta']`` (a margin against single-run noise).
+    The first/seed harness (empty frontier) always installs.
     """
     frontier = json.loads(FRONTIER.read_text()) if FRONTIER.exists() else {}
-    score = agg["pooled_criterion_pass_rate"]
-    incumbent = frontier.get("best_score", -1.0)
+    cand = adjusted_score(agg, cfg)
+    incumbent = frontier.get("best_adjusted_score", -1.0)
     seeding = not frontier
-    if seeding or score > incumbent + cfg["min_delta"]:
+    if seeding or cand > incumbent + cfg["min_delta"]:
         frontier = {
             "best_harness": harness,
-            "best_score": score,
+            "best_score": agg["pooled_criterion_pass_rate"],
+            "best_adjusted_score": cand,
             "best_all_pass_rate": agg["all_pass_rate"],
+            "best_mean_tokens": round(agg["mean_total_tokens"]),
             "updated_at": datetime.now().isoformat(),
         }
         FRONTIER.write_text(json.dumps(frontier, indent=2))
@@ -216,6 +233,9 @@ def main() -> None:
     p.add_argument("--min-delta", type=float, default=0.01,
                    help="Min pooled-criterion improvement (fraction) over the incumbent required "
                         "to promote a candidate; guards against single-run noise")
+    p.add_argument("--cost-lambda", type=float, default=0.02,
+                   help=f"Token-cost penalty weight: a harness averaging {COST_REF_TOKENS:,} "
+                        "tokens/run is docked this much from its pooled score when promoting")
     p.add_argument("--parallel", type=int, default=4)
     p.add_argument("--judge-parallel", type=int, default=6)
     p.add_argument("--max-turns", type=int, default=200)
@@ -242,6 +262,7 @@ def main() -> None:
         "bill_to": (args.bill_to or None),
         "propose_timeout": args.propose_timeout,
         "min_delta": args.min_delta,
+        "cost_lambda": args.cost_lambda,
     }
 
     # Seed the frontier with the baseline on the eval subset. Only run it if it hasn't
