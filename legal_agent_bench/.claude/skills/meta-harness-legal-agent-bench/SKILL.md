@@ -52,8 +52,11 @@ class Harness(BaseHarness):
 ```
 
 - `BaseHarness` defaults reproduce vanilla LAB. Read `harness_api.py` and `agents/baseline_vanilla.py`.
-- To change the loop (e.g. compaction), override `run()`. Copy `harness.agent_loop.run_agent`'s
-logic into your file rather than importing private helpers you need to change.
+- To change the loop (compaction, extra tools), override `run()` and call
+`harness_loop.run_loop(...)` — the shared loop with two hooks: `prepare_messages(messages, adapter)`
+(compaction, called before each turn) and `custom_tools={name: handler}` (dispatched in-loop; expose
+their schema via `tools()`). Use it instead of copy-pasting `run_agent` so you only own your
+mechanism, not the loop plumbing (overflow handling, transcript, `finished_cleanly`).
 - `run()` MUST return a dict with: `turn_count`, `input_tokens`, `output_tokens`,
 `wall_clock_seconds`, `finished_cleanly`, `tool_metrics` (use `tool_executor.get_metrics()`),
 and optionally `context_overflow`.
@@ -66,8 +69,9 @@ carefully on a representative sample of `search` tasks that the change could aff
 "Selecting tasks" below) before keeping it; only changes with a real, regression-free improvement
 survive. Beyond prompt/skills/loop tweaks you may:
 
-- **Add or edit tools.** Override `tools()` to add a tool schema, and dispatch it in your `run()`
-loop: handle your new tool yourself, pass the rest to `tool_executor.execute(name, args)`.
+- **Add or edit tools.** Override `tools()` to add a tool schema, and pass a
+`custom_tools={name: handler}` mapping to `run_loop` (it dispatches your tool and routes the rest
+to `tool_executor.execute`).
 - **Add a Google/web search tool (Serper).** You may pull in *additional outside context* when a
 task needs it (statutes, regulations, precedent — esp. `research`-type matters). `SERPER_API_KEY`
 is in the environment; POST `https://google.serper.dev/search` with header `X-API-KEY` and JSON
