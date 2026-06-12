@@ -16,13 +16,23 @@ task-specific hints, never reference task names.
 - Harvey "Initial Results" blog — three trends that raise all-pass: (1) thorough research /
   >90% document coverage before drafting, (2) **revise-after-check** loop, (3) structured
   analysis via code/shell to compute/verify evidence.
+  <https://www.harvey.ai/blog/legal-agent-benchmark-initial-results>
 - Harvey × Baseten blog — **natural-language compaction** (read fully; periodically write a
   structured memo that replaces read history): +5–7 criterion pts, all-pass 2.6–3.7×; frontier
   models hit ~90% doc coverage and read end-to-end, weak open models lean on `grep`.
+  <https://www.harvey.ai/blog/post-training-open-legal-agents-with-baseten-research>
 - Artificial Lawyer on Harvey "harness engineering" (Grupen): auto-generated toolkits took 12
   tasks from **40.8% → 87.7%**; emergent mechanisms: **stop hooks that validate deliverables
   before a run ends**, **structured fact sheets for drafting**, **cross-document review
   playbooks**, **file-conversion pipelines producing the correct output type/format**.
+  <https://www.artificiallawyer.com/2026/04/07/harvey-drives-legal-agent-learning-via-harness-engineering/>
+- Harvey "Introducing LAB" (benchmark design, all-pass rationale):
+  <https://www.harvey.ai/blog/introducing-harveys-legal-agent-benchmark>
+- arXiv 2503.13657 *Why Do Multi-Agent LLM Systems Fail?* (termination control / hard tool
+  evidence before exit): <https://arxiv.org/abs/2503.13657>
+- arXiv 2510.16492 *Selectively Quitting Improves LLM Agent Safety*: <https://arxiv.org/abs/2510.16492>
+- LAB source repo: <https://github.com/harveyai/harvey-labs> · CourtListener MCP:
+  <https://mcp.courtlistener.com> · Serper (Google search API): <https://serper.dev>
 - Our own runs (bring-up + Goose + meta iters) — see "Observed failure modes" below.
 
 ## Observed failure modes (from our trajectories)

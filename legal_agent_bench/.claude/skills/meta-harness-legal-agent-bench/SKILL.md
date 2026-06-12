@@ -58,6 +58,30 @@ class Harness(BaseHarness):
   `wall_clock_seconds`, `finished_cleanly`, `tool_metrics` (use `tool_executor.get_metrics()`),
   and optionally `context_overflow`.
 
+## What you can build into the harness (wide latitude)
+
+The harness is arbitrary Python around the fixed model. Beyond prompt/skills/loop tweaks you may:
+
+- **Add or edit tools.** Override `tools()` to add a tool schema, and dispatch it in your `run()`
+  loop: handle your new tool yourself, pass the rest to `tool_executor.execute(name, args)`.
+- **Add a Google/web search tool (Serper).** You may pull in *additional outside context* when a
+  task needs it (statutes, regulations, precedent — esp. `research`-type matters). `SERPER_API_KEY`
+  is in the environment; POST `https://google.serper.dev/search` with header `X-API-KEY` and JSON
+  `{"q": "..."}`. Expose it as a `web_search` tool the model can call (and you may also web-search
+  in your own analysis to ground the design). Keep it optional/general so it helps rather than adds
+  noise on closed-universe tasks.
+- **Add task-type skills.** Write new skill manuals (markdown) — a diligence-memo playbook, an
+  issue-spotting checklist, an extraction schema — and load them into the system prompt for the
+  relevant `work_type`. General per task *type*, never per specific task.
+- **Runtime self-review (revise-after-check).** Write a judge/review prompt and call the model on
+  its own draft at runtime: grade the deliverable against a generic legal-review rubric
+  (completeness, every issue flagged with section ref, severity, dollar amounts, recommendations,
+  required sections, correct filenames/format), then have it revise. Strong, Harvey-validated lever
+  — distinct from the eval judge; runs inside `run()` before finishing.
+
+Put these in your candidate file (+ any helper/prompt/skill files). Tool execution must be robust:
+always return a string result; never let an exception escape the loop.
+
 ## Selecting tasks with the profile stats
 
 `splits/task_profile.json` has per-task stats: `area`, `work_type`, `n_criteria`, `est_tokens`,

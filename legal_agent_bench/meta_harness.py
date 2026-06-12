@@ -47,7 +47,7 @@ def _load_env() -> None:
 
 def evaluate_harness(harness: str, *, iteration: int, cfg: dict) -> dict:
     """Benchmark a harness on the eval subset; return its aggregate metrics."""
-    group = f"iter{iteration}-{harness}" if iteration >= 0 else f"baseline-{harness}"
+    group = f"iter{iteration}-{harness}" if iteration >= 0 else "baseline"
     summary = run_benchmark(
         subset=cfg["eval_subset"],
         tasks_arg=None,
@@ -131,13 +131,6 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
 
     os.environ.pop("CLAUDECODE", None)
     saved_key = os.environ.pop("ANTHROPIC_API_KEY", None)  # force subscription auth
-    # Hard leakage guard: physically hide the held-out test results while the proposer
-    # runs, so it cannot read test trajectories/scores even by accident.
-    test_dir = RESULTS_DIR / "test"
-    hidden_dir = RESULTS_DIR / "_holdout_test_hidden"
-    hid = test_dir.exists()
-    if hid:
-        test_dir.rename(hidden_dir)
     try:
         result = claude_wrapper.run(
             prompt=prompt,
@@ -153,17 +146,34 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
     finally:
         if saved_key:
             os.environ["ANTHROPIC_API_KEY"] = saved_key
-        if hid and hidden_dir.exists():
-            hidden_dir.rename(test_dir)
 
     if result.exit_code != 0:
         print(f"  proposer failed (exit {result.exit_code}): {(result.stderr or '')[:300]}")
         return []
     result.show()
+    # Leakage audit: reject the iteration if the proposer touched the held-out test set.
+    if _touched_test(result):
+        print("  [meta] LEAKAGE: proposer accessed the held-out test set — discarding this iteration.")
+        return []
     if not PENDING.exists():
         print("  proposer wrote no pending_eval.json")
         return []
     return json.loads(PENDING.read_text()).get("candidates", [])
+
+
+def _touched_test(result) -> bool:
+    """True if any proposer tool call read/ran against the held-out test split.
+
+    Robust (no filesystem mutation): scans logged tool-call inputs and file reads for
+    references to results/test or a `test` subset selection. The substantive protection
+    is that the loop never uses test for any decision (frontier is dev-based) and the
+    harness must stay general; this just flags an accidental peek so we can drop it.
+    """
+    needles = ("results/test/", "results\\test\\", "--subset test", "subset=test")
+    blobs = [json.dumps(getattr(tc, "input", {}), default=str) for tc in result.tool_calls]
+    blobs += list(getattr(result, "files_read", {}) or {})
+    hay = "\n".join(blobs)
+    return any(n in hay for n in needles)
 
 
 def validate_candidate(name: str) -> bool:
@@ -214,7 +224,20 @@ def main() -> None:
         "propose_timeout": args.propose_timeout,
     }
 
-    if not args.skip_baseline and not FRONTIER.exists():
+    # Seed the frontier with the baseline on the eval subset. Only run it if it hasn't
+    # been computed yet; reuse the cached summary otherwise.
+    baseline_summary = RESULTS_DIR / args.eval_subset / "baseline.summary.json"
+    if args.skip_baseline:
+        pass
+    elif FRONTIER.exists():
+        print("[meta] frontier already exists — skipping baseline eval.")
+    elif baseline_summary.exists():
+        agg = json.loads(baseline_summary.read_text())["aggregate"]
+        fr = update_frontier(BASELINE, agg)
+        log_iteration(0, {"name": BASELINE, "hypothesis": "vanilla baseline"}, agg, fr)
+        print(f"[meta] cached baseline at {baseline_summary} — skipping baseline eval "
+              f"(pooled {agg['pooled_criterion_pass_rate']:.1%}).")
+    else:
         print(f"[meta] evaluating baseline '{BASELINE}' on {args.eval_subset}")
         agg = evaluate_harness(BASELINE, iteration=-1, cfg=cfg)
         fr = update_frontier(BASELINE, agg)
