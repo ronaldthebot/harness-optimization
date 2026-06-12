@@ -173,7 +173,7 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
     try:
         result = claude_wrapper.run(
             prompt=prompt,
-            model="opus",
+            model="claude-opus-4-8",  # pinned for reproducibility (not the moving "opus" alias)
             allowed_tools=PROPOSER_TOOLS,
             skills=[str(SKILL_DIR)],
             cwd=str(ROOT),
