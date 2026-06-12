@@ -138,10 +138,23 @@ uv run python meta_harness.py --iterations 5 --eval-subset dev --no-sandbox
 ```
 
 A Claude **subscription** proposer (no API key) reads run history + trajectories, researches
-best practices online, and writes one candidate harness per iteration (subclass of
-`harness_api.BaseHarness` under `agents/<name>.py`); each is benchmarked on the eval subset
-and the frontier is tracked by pooled criterion pass rate. The judge keeps using the
-Anthropic key (restored after each proposer call).
+best practices online, and writes one candidate harness per iteration under `agents/<name>.py`.
+To make wins **compound**, each candidate subclasses the *current frontier* harness (not the
+vanilla baseline) and adds one new mechanism on top. Loop-level safeguards keep the search honest:
+
+- **Promotion gate.** Candidates are evaluated on the eval subset with `--trials 3` (averages out
+  model noise) and must beat the incumbent's **cost-adjusted** pooled criterion rate by
+  `--min-delta` (1%). The cost term (`--cost-lambda`) docks token-heavy mechanisms so best-of-N /
+  heavy self-review only survive if they genuinely pay off.
+- **All-pass guardrail.** Pooled criterion is the dense objective, but a promotion is blocked if
+  the (sparse) all-pass rate craters more than `--allpass-tolerance` (5%) below the incumbent.
+- **Leakage audit.** After each proposer session the loop rejects the iteration if it touched the
+  held-out `test` split — either `results/test/` or any test-split task id (caught even when read
+  directly under `vendor/`).
+- Candidates customize the loop via `harness_loop.run_loop` (compaction + custom-tool hooks)
+  instead of copy-pasting the vendored `run_agent`.
+
+The judge keeps using the Anthropic key (restored after each proposer call).
 
 First run (2 iterations on an earlier small subset): the proposer generated sensible,
 research-grounded, anti-overfit candidates — `completion_verifier` (gate termination on an
@@ -159,6 +172,7 @@ caching_judge.py        LAB judge with Anthropic prompt caching (cuts judge cost
 host_sandbox.py         --no-sandbox host execution (LAB Sandbox subclass)
 podman_sandbox.py       podman sandbox that never auto-starts the VM (concurrency-safe)
 harness_api.py          candidate-harness interface (BaseHarness)
+harness_loop.py         reusable agent loop (compaction + custom-tool hooks) for candidates
 agents/                 baseline_vanilla + meta-harness candidates + goose_harness
 run_task.py             single task: run + score
 benchmark.py            parallel sweep over a split subset (vanilla/candidate harnesses)
