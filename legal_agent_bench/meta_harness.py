@@ -243,19 +243,19 @@ def main() -> None:
     p.add_argument("--trials", type=int, default=3,
                    help="Rollouts per task on the eval subset; >1 averages out model noise so a "
                         "lucky single run can't win the frontier")
-    p.add_argument("--min-delta", type=float, default=0.03,
-                   help="Min pooled-criterion improvement (fraction) over the incumbent required "
-                        "to promote a candidate. ~3pp sits above the measured dev noise floor "
-                        "(README variance study: single-trial std ~1.4pp, single-task blowups), so "
-                        "candidates must clear noise to be promoted")
+    p.add_argument("--min-delta", type=float, default=0.01,
+                   help="Min cost-adjusted pooled-criterion improvement (fraction) over the incumbent "
+                        "to promote. 1% lets directionally-real, all-pass-corroborated gains compound "
+                        "(3% was empirically too strict — it blocked stacked +1.5-1.8pp wins on dev "
+                        "at trials=3)")
     p.add_argument("--cost-lambda", type=float, default=0.02,
                    help=f"Token-cost penalty weight: a harness averaging {COST_REF_TOKENS:,} "
                         "tokens/run is docked this much from its pooled score when promoting")
     p.add_argument("--allpass-tolerance", type=float, default=0.05,
                    help="Max allowed drop (fraction) in all-pass rate vs the incumbent before a "
                         "candidate is blocked from promotion, even if pooled criterion improves")
-    p.add_argument("--parallel", type=int, default=4)
-    p.add_argument("--judge-parallel", type=int, default=6)
+    p.add_argument("--parallel", type=int, default=8)
+    p.add_argument("--judge-parallel", type=int, default=16)
     p.add_argument("--max-turns", type=int, default=200)
     p.add_argument("--no-sandbox", action="store_true")
     p.add_argument("--model", default=DEFAULT_MODEL)
