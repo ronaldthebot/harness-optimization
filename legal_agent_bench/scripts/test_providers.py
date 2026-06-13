@@ -106,8 +106,9 @@ def main() -> None:
     p.add_argument("--trials", type=int, default=3)
     p.add_argument("--input-ktokens", type=int, default=60)
     p.add_argument("--max-tokens", type=int, default=8000)
-    p.add_argument("--bill-to", default="HuggingFaceFW-Dev")
+    p.add_argument("--bill-to", default="", help="HF org to bill; empty = own account (default)")
     p.add_argument("--providers", default=",".join(PROVIDERS))
+    p.add_argument("--out", default=None, help="Write the reliability-ranked provider list to this JSON")
     args = p.parse_args()
 
     doc = build_input(args.input_ktokens)
@@ -123,6 +124,13 @@ def main() -> None:
     for r in rows:
         ratio = f"{r['ok']}/{r['total']}"
         print(f"{r['provider']:<16}{ratio:<10}{str(r['mean_s']):<9}{str(r['mean_out_tok']):<14}{r['errors']}")
+
+    if args.out:
+        # Ranked best-first; feed to the adapter via HF_PROVIDERS for failover order.
+        ranked = [r["provider"] for r in rows]
+        import json
+        Path(args.out).write_text(json.dumps({"ranked": ranked, "detail": rows}, indent=2))
+        print(f"\nranked providers -> {args.out}: {','.join(ranked)}")
 
 
 if __name__ == "__main__":
