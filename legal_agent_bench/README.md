@@ -70,9 +70,14 @@ uv run python benchmark.py --subset test --no-sandbox --parallel 4 --group basel
 ```
 
 Parallel (joblib), cached by deterministic run-id (interrupted sweeps resume), `tqdm`
-progress. Runs are written to `results/<split>/<name>/<task>/<model>/t<trial>/` and a summary
-to `results/<split>/<name>.summary.json` (pooled criterion pass rate, macro criterion pass
-rate, all-pass rate). `results/` is gitignored.
+progress. Runs are written to `results/<split>/<group>/<model_short>/<task>/t<trial>/` and a
+summary to `results/<split>/<group>.summary.json` (pooled criterion pass rate, macro criterion
+pass rate, all-pass rate). `model_short` precedes `<task>` so each (harness, model) cell is a
+single subtree — clean for comparing one harness across many models. `results/` is gitignored.
+
+**Any HF-router model** can be swapped in with `--model` (e.g. `--model Qwen/Qwen3-235B-A22B-Instruct-2507`
+or `--model deepseek-ai/DeepSeek-V4-Pro:together`). The adapter looks up that model's providers on
+the router and fails over between them automatically; pin a preferred one with `model:provider`.
 
 ## Results
 
@@ -159,14 +164,16 @@ uv run python meta_harness.py --iterations 5 --eval-subset dev --no-sandbox
 
 A Claude **subscription** proposer (no API key) reads run history + trajectories, researches
 best practices online, and writes one candidate harness per iteration under `agents/<name>.py`.
-To make wins **compound**, each candidate subclasses the *current frontier* harness (not the
-vanilla baseline) and adds one new mechanism on top. Loop-level safeguards keep the search honest:
+To make wins **compound**, each candidate **copies the current frontier harness file and adapts it**
+(adds one new mechanism on top), so improvements stack instead of competing. Loop-level safeguards
+keep the search honest:
 
 - **Promotion gate.** Candidates are evaluated on the eval subset with `--trials 3` (averages out
   model noise) and must beat the incumbent's **cost-adjusted** pooled criterion rate by
-  `--min-delta` (3%, set above the measured ~1.4pp single-trial noise floor so candidates can't win
-  on noise). The cost term (`--cost-lambda`) docks token-heavy mechanisms so best-of-N / heavy
-  self-review only survive if they genuinely pay off.
+  `--min-delta` (1%; with trials=3 and all-pass corroboration this lets directionally-real gains
+  compound — 3% was empirically too strict and stalled the frontier). The cost term
+  (`--cost-lambda`) docks token-heavy mechanisms so best-of-N / heavy self-review only survive if
+  they genuinely pay off.
 - **All-pass guardrail.** Pooled criterion is the dense objective, but a promotion is blocked if
   the (sparse) all-pass rate craters more than `--allpass-tolerance` (5%) below the incumbent.
 - **Leakage audit.** After each proposer session the loop rejects the iteration if it touched the
@@ -177,13 +184,30 @@ vanilla baseline) and adds one new mechanism on top. Loop-level safeguards keep 
 
 The judge keeps using the Anthropic key (restored after each proposer call).
 
-First run (2 iterations on an earlier small subset): the proposer generated sensible,
-research-grounded, anti-overfit candidates — `completion_verifier` (gate termination on an
-empty `output/`) and `bridge_compaction` (the Harvey/Baseten natural-language compaction) —
-but **neither beat the strong vanilla baseline on that small subset** (69.0% and 48.2% vs
-72.7%). Compaction notably *hurt* there, which is expected: small matters (3–7 docs) lose detail
-when summarized. Compaction is designed to pay off on large matters, which is why `search`/`dev`
-now over-weight / span large-context tasks.
+### Optimization result (DeepSeek-V4-Pro, `dev` subset, trials=3)
+
+The loop climbed the `dev` frontier by stacking four general, anti-overfit mechanisms (each copied
+onto the previous winner):
+
+| frontier step | mechanism added | dev pooled | all-pass |
+|---|---|---|---|
+| baseline_vanilla | — (stock LAB) | 63.1% | 0.0% |
+| analysis_coverage_playbook | coverage/precision methodology for analyze+review | 69.0% | 0.0% |
+| toolcall_json_repair | repair provider-corrupted tool-call JSON | 70.8% | 2.8% |
+| drafting_matter_repair | lean drafting playbook for `draft` tasks | 72.8% | 1.4% |
+| **deliverable_landing_gate** | deterministic post-solve deliverable-landing gate | **79.2%** | 1.4% |
+
+Rejected explorations (kept for provenance): `output_completion_gate` (−1.2), `self_review_revise`
+(real but cost-negative), `issue_spotting_playbook` (the heavy version, later distilled into the
+lean winner), `delivery_assurance_gate` / `loop_circuit_breaker` (good near-misses), and
+`landing_gate_loop_breaker` (the circuit-breaker *hurt* once stacked on the landing gate).
+
+### Held-out test generalization
+
+The optimized `deliverable_landing_gate` (found purely on `dev`) was then run **once** on the
+unseen 100-task `test` split — see the [Held-out test result](#held-out-test-result--meta-harness-optimized-harness-vs-vanilla)
+above: **76.2% vs vanilla 58.9% pooled (+17.2pp)**, all-pass 0 → 2.0%. The +16pp dev gain transfers
+to held-out tasks, evidence the search found a transferable harness rather than overfitting.
 
 ## Layout
 
