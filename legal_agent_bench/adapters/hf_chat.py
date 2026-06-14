@@ -13,6 +13,7 @@ endpoint is stateless).
 
 from __future__ import annotations
 
+import functools
 import os
 import time
 
@@ -23,12 +24,29 @@ from harness.adapters.base import ModelAdapter, ModelResponse, ToolCall
 
 HF_ROUTER_BASE_URL = "https://router.huggingface.co/v1"
 
-# Failover order for DeepSeek-V4-Pro on the HF router. The router occasionally has
-# one provider degrade (500-storms / 429s) while others are healthy, so we rotate
-# through these when the current one keeps erroring. Override via $HF_PROVIDERS
-# (comma-separated) or the `providers=` arg. (Reliability is re-checked by
-# scripts/test_providers.py.)
-DEFAULT_PROVIDER_ORDER = ["together", "novita", "deepinfra", "fireworks-ai", "featherless-ai"]
+
+@functools.lru_cache(maxsize=64)
+def _router_providers(base_model: str, token: str) -> tuple[str, ...]:
+    """Providers serving ``base_model`` on the HF router, best-effort and cached.
+
+    Used to build a model-appropriate failover order for *any* open-weight model
+    (not just DeepSeek). Returns ``()`` if the lookup fails (offline / unknown id),
+    in which case the caller falls back to the pinned provider.
+    """
+    try:
+        r = httpx.get(
+            f"{HF_ROUTER_BASE_URL}/models",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=20,
+        )
+        r.raise_for_status()
+        for m in r.json()["data"]:
+            if m["id"] == base_model:
+                provs = m.get("providers") or []
+                return tuple(p["provider"] if isinstance(p, dict) else p for p in provs)
+    except (httpx.HTTPError, KeyError, ValueError):
+        pass
+    return ()
 
 # Transient failures worth retrying (gateway 504s on long generations, provider
 # 5xx/429, dropped/incomplete streamed connections, client-side timeouts). The
@@ -96,18 +114,25 @@ class HFChatAdapter(ModelAdapter):
         self._extra_headers = {"X-HF-Bill-To": self.bill_to} if self.bill_to else None
 
         # Provider failover: base model id + an ordered list of providers to rotate
-        # through. Priority: explicit arg > $HF_PROVIDERS > a `model:provider` pin
-        # (kept first) merged with the default order > the default order.
+        # through. Priority: explicit arg > $HF_PROVIDERS > a `model:provider` pin kept
+        # first then the model's other router providers > the router providers > the pin.
         self.base_model, pinned = (model.split(":", 1) + [None])[:2]
         env_list = [p.strip() for p in os.environ.get("HF_PROVIDERS", "").split(",") if p.strip()]
         if providers:
             order = list(providers)
         elif env_list:
             order = env_list
-        elif pinned:
-            order = [pinned] + [p for p in DEFAULT_PROVIDER_ORDER if p != pinned]
         else:
-            order = list(DEFAULT_PROVIDER_ORDER)
+            fetched = list(_router_providers(self.base_model, key))
+            if pinned:
+                order = [pinned] + [p for p in fetched if p != pinned]
+            else:
+                order = fetched or ([pinned] if pinned else [])
+        if not order:
+            raise ValueError(
+                f"No inference providers resolved for {self.base_model!r}. Pin one as "
+                f"'model:provider', set $HF_PROVIDERS, or check the model id."
+            )
         self.providers = order
         self._provider_idx = 0  # sticky: stays on the last healthy provider across calls
 
