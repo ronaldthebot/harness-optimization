@@ -1,0 +1,51 @@
+{
+  "ranked": [
+    "together",
+    "fireworks-ai",
+    "novita",
+    "deepinfra",
+    "featherless-ai"
+  ],
+  "detail": [
+    {
+      "provider": "together",
+      "ok": 2,
+      "total": 2,
+      "mean_s": 26.6,
+      "mean_out_tok": 1510,
+      "errors": []
+    },
+    {
+      "provider": "fireworks-ai",
+      "ok": 2,
+      "total": 2,
+      "mean_s": 44.2,
+      "mean_out_tok": 3807,
+      "errors": []
+    },
+    {
+      "provider": "novita",
+      "ok": 2,
+      "total": 2,
+      "mean_s": 58.5,
+      "mean_out_tok": 5164,
+      "errors": []
+    },
+    {
+      "provider": "deepinfra",
+      "ok": 2,
+      "total": 2,
+      "mean_s": 82.6,
+      "mean_out_tok": 2501,
+      "errors": []
+    },
+    {
+      "provider": "featherless-ai",
+      "ok": 2,
+      "total": 2,
+      "mean_s": 182.4,
+      "mean_out_tok": 4288,
+      "errors": []
+    }
+  ]
+}
