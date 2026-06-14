@@ -3,8 +3,8 @@
 Parallelizes task runs (IO-bound: HF router + judge) with joblib, caches by a
 deterministic run-id (so interrupted sweeps resume), and writes a JSON summary.
 
-Writes runs to results/<split>/<name>/<task>/<model>/t<trial>/ and a summary to
-results/<split>/<name>.summary.json.
+Writes runs to results/<split>/<group>/<model_short>/<task>/t<trial>/ and a summary
+to results/<split>/<group>.summary.json.
 
 Usage:
     uv run python benchmark.py --subset dev --no-sandbox --parallel 4
@@ -52,8 +52,9 @@ def _run_unit(
 ) -> dict:
     """Run+score one (task, trial), reusing a cached scores.json when present."""
     model_short = model.split("/")[-1].replace(".", "-").replace(":", "-")
-    # results/{split}/{name}/{task}/{model}/t{trial}
-    run_id = f"{subset_dir}/{group}/{task_id}/{model_short}/t{trial}"
+    # results/{split}/{group}/{model_short}/{task}/t{trial} — model precedes task so a
+    # harness's runs for one model live under a single subtree (clean cross-model matrix).
+    run_id = f"{subset_dir}/{group}/{model_short}/{task_id}/t{trial}"
     scores_path = RESULTS_DIR / run_id / "scores.json"
 
     if scores_path.exists() and not force:

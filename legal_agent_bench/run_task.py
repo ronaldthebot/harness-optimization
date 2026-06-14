@@ -95,7 +95,7 @@ def run_one(
     if run_id is None:
         model_short = model.split("/")[-1].replace(".", "-").replace(":", "-")
         ts = datetime.now().strftime("%Y%m%d-%H%M%S")
-        run_id = f"{task_id}/{model_short}/{ts}"
+        run_id = f"{model_short}/{task_id}/{ts}"
 
     run_dir = RESULTS_DIR / run_id
     output_dir = run_dir / "output"
