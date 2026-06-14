@@ -170,6 +170,11 @@ class HFChatAdapter(ModelAdapter):
                         last_err = e
                     else:
                         raise
+                except openai.APIError as e:
+                    # Generic API error with no HTTP status — e.g. a bare "Internal server
+                    # error" or a mid-stream error from a flaky provider. Treat as transient:
+                    # retry, then fail over. (APITimeout/APIConnection/APIStatus are caught above.)
+                    last_err = e
                 backoff = min(2.0 * (2 ** attempt), 15.0)
                 print(
                     f"  [hf_chat] transient error on '{self.providers[self._provider_idx]}' "
