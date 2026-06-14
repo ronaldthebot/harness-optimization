@@ -9,6 +9,7 @@ import json
 import os
 import queue
 import re
+import signal
 import subprocess
 import threading
 import time
@@ -503,6 +504,20 @@ def _enqueue_lines(pipe, q, stream_name):
         pipe.close()
 
 
+def _kill_process_group(proc) -> None:
+    """SIGKILL the proc's whole process group (best effort).
+
+    The proposer's Bash tool spawns grandchild rollout subprocesses (benchmark.py).
+    Killing only ``proc`` orphans those — they reparent to init and keep burning
+    inference. Launched with ``start_new_session=True``, the proc leads its own
+    process group, so killing the group reaps the entire subtree.
+    """
+    try:
+        os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
 def run(
     prompt,
     model="sonnet",
@@ -599,6 +614,7 @@ def run(
             text=True,
             cwd=cwd,
             env=env,
+            start_new_session=True,  # own process group so we can kill the whole subtree
         )
         deadline = start + timeout_seconds if timeout_seconds else None
         q = queue.Queue()
@@ -617,7 +633,7 @@ def run(
 
         while True:
             if deadline and time.time() > deadline:
-                proc.kill()
+                _kill_process_group(proc)
                 stderr_lines.append(
                     f"\nProcess timed out after {timeout_seconds} seconds."
                 )
@@ -653,6 +669,7 @@ def run(
         proc.wait()
         if exit_code == 0:
             exit_code = proc.returncode
+        _kill_process_group(proc)  # reap any descendant rollout subprocesses left behind
     except FileNotFoundError as e:
         stderr_lines = [str(e)]
         exit_code = 127
