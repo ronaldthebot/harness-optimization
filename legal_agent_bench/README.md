@@ -94,6 +94,25 @@ complete <10% end-to-end). The 0%-score cluster is dominated by drafting / multi
 harness ideas (completion gate, file-format pipeline) target. The >1M-token matter overflows
 DeepSeek's context (0/82) and is reported separately so it doesn't distort the aggregate.
 
+### Held-out test result — meta-harness-optimized harness vs vanilla
+
+Same 100-task `test` split, same model/judge/1 trial. The optimized harness `deliverable_landing_gate`
+is the 4-mechanism stack the meta-harness loop found on `dev` (never trained or selected on `test`):
+`analysis_coverage_playbook` (coverage/precision methodology for analyze+review) →
+`toolcall_json_repair` (repair provider-corrupted tool-call JSON) →
+`drafting_matter_repair` (lean drafting playbook) →
+`deliverable_landing_gate` (deterministic post-solve gate landing each declared deliverable).
+
+| harness | pooled criterion | all-pass |
+|---|---|---|
+| baseline_vanilla | 58.9% | 0.0% (0/100) |
+| **deliverable_landing_gate** | **76.2%** | **2.0% (2/100)** |
+| delta | **+17.2pp** | 0 → first all-passes |
+
+The +16pp dev gain (63.1% → 79.2%) **generalizes** to the unseen test split (+17.2pp; matched-task
++17.1pp), with no task-specific hints in the harness — evidence the meta-harness search found a
+genuinely transferable harness rather than overfitting the optimization set.
+
 ### Cross-trial variance (10 dev tasks × 3 trials, temperature 0)
 
 | trial | pooled criterion | all-pass |
