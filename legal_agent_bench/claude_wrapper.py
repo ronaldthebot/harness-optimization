@@ -124,6 +124,7 @@ def build_command(
     disable_skills=True,
     disable_mcp=True,
     effort=None,
+    resume=None,
 ):
     """Build the claude CLI command list."""
     cmd = [
@@ -139,6 +140,9 @@ def build_command(
         "--setting-sources",
         "",
     ]
+    if resume:
+        # Continue a prior session (full context preserved); `prompt` is the follow-up message.
+        cmd.extend(["--resume", resume])
 
     effective_tools = tools if tools is not None else allowed_tools
     if effective_tools:
@@ -536,8 +540,12 @@ def run(
     disable_mcp=True,
     progress=True,
     effort=None,
+    resume=None,
 ):
     """Run `claude -p` and return parsed SessionResult. Logs to log_dir.
+
+    Pass ``resume=<session_id>`` to continue a prior session (its full context is
+    preserved); ``prompt`` is then the follow-up message and skills are not re-injected.
 
     Uses your Claude Pro/Max subscription (not API key).
 
@@ -552,15 +560,15 @@ def run(
     if disallowed_tools is None:
         disallowed_tools = []
 
-    # Load skills
+    # Load skills (skipped when resuming — the prior session already has them in context)
     all_skills = []
-    if skill_path:
+    if not resume and skill_path:
         content = load_skill(skill_path)
         if content:
             all_skills.append(
                 {"path": skill_path, "name": Path(skill_path).stem, "content": content}
             )
-    if skills:
+    if not resume and skills:
         all_skills.extend(load_skills(skills, skill_dir))
 
     # Inject skill content into system prompt
@@ -582,6 +590,7 @@ def run(
         disable_skills=disable_skills,
         disable_mcp=disable_mcp,
         effort=effort,
+        resume=resume,
     )
 
     effective_cwd = cwd or os.getcwd()
