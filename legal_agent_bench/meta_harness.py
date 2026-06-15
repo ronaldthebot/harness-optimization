@@ -311,9 +311,11 @@ def main() -> None:
                         "to promote. 1% lets directionally-real, all-pass-corroborated gains compound "
                         "(3% was empirically too strict — it blocked stacked +1.5-1.8pp wins on dev "
                         "at trials=3)")
-    p.add_argument("--cost-lambda", type=float, default=0.02,
+    p.add_argument("--cost-lambda", type=float, default=0.01,
                    help=f"Token-cost penalty weight: a harness averaging {COST_REF_TOKENS:,} "
-                        "tokens/run is docked this much from its pooled score when promoting")
+                        "tokens/run is docked this much (pooled fraction) when promoting. 0.01 = "
+                        "~1pp per 1M tokens, so a real accuracy gain isn't killed by moderate added "
+                        "cost (0.02 was too steep); raise it if deployment token cost matters more")
     p.add_argument("--allpass-tolerance", type=float, default=0.05,
                    help="Max allowed drop (fraction) in all-pass rate vs the incumbent before a "
                         "candidate is blocked from promotion, even if pooled criterion improves")

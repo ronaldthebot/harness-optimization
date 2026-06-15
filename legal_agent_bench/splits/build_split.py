@@ -266,6 +266,14 @@ def main() -> None:
     # ---- DEV: one task per practice area, spread across context buckets ----
     # Drawn from the initial search sample (to match its area/context structure), then
     # REMOVED from search below so dev is an INDEPENDENT gate, not a subset of search.
+    #
+    # NOTE (kept deliberately, do not "clean up" in place): this draw-dev-from-search-
+    # then-carve-it-out shape only exists to keep the *already-frozen* dev task list
+    # byte-identical now that search must exclude it — all dev results are keyed to it.
+    # If you ADAPT this to another dataset or REGENERATE from scratch, simplify to the
+    # obvious form: build `test`, then `dev` (one-per-area from rows - test), then
+    # `search` (from rows - test - dev) — three mutually disjoint sets, no carve-out/
+    # top-up, and drop build_dev's dependency on `search_rows`.
     dev_map = build_dev(search_rows, edges, rng)
 
     # ---- Make SEARCH disjoint from DEV (and test), keeping |search| == SEARCH_SIZE ----
