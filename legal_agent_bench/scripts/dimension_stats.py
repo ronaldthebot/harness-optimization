@@ -1,4 +1,4 @@
-"""Distribution overview across dimensions for full set vs test/search/dev.
+"""Distribution overview across dimensions for full set vs test/dev.
 
 Reads splits/task_profile.json + splits/lab_split.json. Default output is a
 markdown overview (used in splits/README.md); `--format console` prints plain text.
@@ -19,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 SPLITS = Path(__file__).resolve().parent.parent / "splits"
-SUBSETS = ["full", "test", "search", "dev"]
+SUBSETS = ["full", "test", "dev"]
 
 
 def bucketize(v, edges):
@@ -35,7 +35,9 @@ def pct_table(name, subsets, keyfn, order=None):
     """Markdown table of value -> percentage per subset."""
     counts = {s: Counter(keyfn(t) for t in rows) for s, rows in subsets.items()}
     keys = order or sorted({k for c in counts.values() for k in c}, key=lambda k: -counts["full"][k])
-    lines = [f"\n**{name}**\n", "| value | full | test | search | dev |", "|---|--:|--:|--:|--:|"]
+    header = "| value | " + " | ".join(SUBSETS) + " |"
+    sep = "|---" + "|--:" * len(SUBSETS) + "|"
+    lines = [f"\n**{name}**\n", header, sep]
     for k in keys:
         cells = " | ".join(
             f"{counts[s][k] / max(len(subsets[s]), 1) * 100:.1f}" for s in SUBSETS
@@ -61,16 +63,10 @@ def main() -> None:
     profile = json.loads((SPLITS / "task_profile.json").read_text())
     split = json.loads((SPLITS / "lab_split.json").read_text())
     by_id = {t["id"]: t for t in profile}
-    subsets = {
-        "full": profile,
-        "test": [by_id[i] for i in split["test"]],
-        "search": [by_id[i] for i in split["search"]],
-        "dev": [by_id[i] for i in split["dev"]],
-    }
+    subsets = {s: ([by_id[i] for i in split[s]] if s != "full" else profile) for s in SUBSETS}
 
     out = []
-    out.append(f"Sizes — full {len(subsets['full'])}, test {len(subsets['test'])}, "
-               f"search {len(subsets['search'])}, dev {len(subsets['dev'])}.")
+    out.append("Sizes — " + ", ".join(f"{s} {len(subsets[s])}" for s in SUBSETS) + ".")
 
     # practice area: report total-variation distance vs full (24 rows is too long)
     af = Counter(t["area"] for t in subsets["full"])
@@ -80,8 +76,8 @@ def main() -> None:
         c = Counter(t["area"] for t in subsets[s])
         n = max(len(subsets[s]), 1)
         tv[s] = sum(abs(c[a] / n - af[a] / F) for a in af) / 2
-    out.append(f"\n**practice area** — all 24 covered in every split; "
-               f"TV distance vs full: test {tv['test']:.3f}, search {tv['search']:.3f}, dev {tv['dev']:.3f}.")
+    tv_str = ", ".join(f"{s} {tv[s]:.3f}" for s in SUBSETS if s != "full")
+    out.append(f"\n**practice area** — all 24 covered in every split; TV distance vs full: {tv_str}.")
 
     out.append(pct_table("work_type", subsets, lambda t: t["work_type"],
                          order=["analyze", "draft", "review", "research"]))
@@ -101,7 +97,8 @@ def main() -> None:
     # file-type flags table
     flags = [("xlsx source", "has_xlsx_src"), ("pptx source", "has_pptx_src"),
              ("eml", "has_eml"), ("xlsx deliverable", "has_xlsx_deliverable")]
-    ft = ["\n**file types (% of tasks)**\n", "| flag | full | test | search | dev |", "|---|--:|--:|--:|--:|"]
+    ft = ["\n**file types (% of tasks)**\n", "| flag | " + " | ".join(SUBSETS) + " |",
+          "|---" + "|--:" * len(SUBSETS) + "|"]
     for lab, f in flags:
         cells = " | ".join(f"{sum(t[f] for t in subsets[s]) / max(len(subsets[s]), 1) * 100:.1f}" for s in SUBSETS)
         ft.append(f"| {lab} | {cells} |")

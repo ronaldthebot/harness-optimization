@@ -3,18 +3,18 @@
 Reads splits/task_profile.json (see build_profile.py) and builds a seeded,
 reproducible split written to splits/lab_split.json.
 
-The held-out `test` set is constructed to cover as many regimes as possible:
+Two splits: the held-out `test` set (final reporting only) and `dev`, the small
+fast-iteration gate the meta-harness optimizes against. `test` is constructed to
+cover as many regimes as possible:
   - context size: data-driven quartile buckets (S/M/L/XL by parsed tokens),
     with FORCED inclusion of the >1M-token matter(s) and several large tasks;
   - work_type: incl. the rare `research` type;
   - practice area: >= 1 per area;
   - file handling: xlsx-source, pptx-source, xlsx-deliverable;
   - multi-deliverable (3+) tasks.
-Remaining test slots are filled proportionally by area. `search` is a disjoint
-proportional-by-area sample (with some large tasks + research forced in so the
-meta-harness can discover context-handling wins); `dev` is one task per practice
-area (context-bucket-spread) for cheap iteration, held out of `search` so the
-three splits are mutually disjoint and dev is an independent gate.
+Remaining test slots are filled proportionally by area. `dev` is one task per
+practice area (context-bucket-spread), held out of `test` and FROZEN as an
+explicit id list (see DEV_IDS) so all dev results stay valid.
 
     uv run python splits/build_profile.py        # once, writes task_profile.json
     uv run python splits/build_split.py --force   # rebuild lab_split.json
@@ -27,7 +27,7 @@ import json
 import random
 import subprocess
 import sys
-from collections import Counter, defaultdict
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -39,8 +39,6 @@ OUT_PATH = HERE / "lab_split.json"
 
 SEED = 20260611
 TEST_SIZE = 100
-SEARCH_SIZE = 200
-DEV_SIZE = 24  # one per practice area
 
 # Coverage targets for the held-out test set.
 TEST_MIN_LARGE = 6      # tasks in the top context-size band (incl. the XL one)
@@ -51,12 +49,38 @@ TEST_FORCE_DELIV_GE = 5   # force-include ALL very-many-deliverable tasks (11/8/
 TEST_MIN_DELIV_3_4 = 3    # plus at least this many 3-4 deliverable tasks
 TEST_FORCE_CRITERIA_GE = 150  # force-include the hardest tasks by rubric size (global max ~194)
 TEST_FORCE_NDOCS_GE = 25      # force-include the most-document matters (global max 55 docs)
-# search is the OPTIMIZATION set: deliberately over-weight large/hard tasks so the
-# meta-harness has signal to discover context-handling wins (unlike test, which
-# stays proportional for an unbiased estimate). Same procedure as test (floors +
-# proportional-area fill), just with a much larger "large" floor.
-SEARCH_MIN_LARGE = 40
-SEARCH_MIN_RESEARCH = 4
+
+# DEV is the small fast-iteration gate (one task per practice area, spread across context
+# buckets). It is FROZEN as an explicit id list — the contract is the ids, not the
+# procedure (its original derivation was entangled with a now-removed `search` split).
+# Keep it stable so all dev results stay valid. If you adapt this to another dataset,
+# build dev procedurally (one-per-area from rows - test) instead of freezing it here.
+DEV_IDS = [
+    "antitrust-competition/draft-pre-notification-briefing-paper",
+    "arbitration-international-dispute-resolution/analyze-arbitration-award-for-new-york-convention-enforcement-defenses",
+    "banking-finance/identify-term-sheet-issues",
+    "bankruptcy-restructuring/extract-loan-agreement-terms/scenario-02",
+    "capital-markets/analyze-counterparty-markup-of-underwriting-agreement",
+    "corporate-governance/research-regulatory-approval-requirements-for-new-fintech-lending-business-line",
+    "corporate-ma/draft-restrictive-covenant-agreement",
+    "data-privacy-cybersecurity/identify-issues-in-transfer-impact-assessment",
+    "emerging-companies-venture-capital/identify-issues-in-investors-rights-agreement",
+    "employment-labor/compare-non",
+    "energy-natural-resources/draft-power-purchase-agreement",
+    "environmental-esg/draft-markup-of-administrative-settlement-agreement",
+    "funds-asset-management/draft-compliance-manual",
+    "healthcare-life-sciences/draft-management-services-agreement",
+    "immigration/identify-compliance-issues-in-employee-i",
+    "insurance/draft-change-of-control-application",
+    "intellectual-property/research-trade-secret-protections-for-departing-employee",
+    "international-trade-sanctions/compare-entity-details-against-export-control-classification-lists",
+    "litigation-dispute-resolution/draft-motion-for-summary-judgment",
+    "real-estate/draft-purchase-and-sale-agreement",
+    "structured-finance-securitization/compare-offering-memorandum-against-indenture",
+    "tax/analyze-section-382-analysis",
+    "trusts-estates-private-client/identify-issues-in-counterpartys-motion-brief",
+    "white-collar-defense-investigations/draft-markup-of-deferred-prosecution-agreement",
+]
 
 
 def _source_commit() -> str:
@@ -193,36 +217,6 @@ def build_subset(pool: list[dict], size: int, rng: random.Random, *,
     return chosen
 
 
-def build_dev(search_rows: list[dict], edges, rng: random.Random) -> dict[str, dict]:
-    """One task per practice area (from search), balancing work_type, context, criteria.
-
-    Same multi-dimensional balancing procedure as the other splits, applied within the
-    one-task-per-area constraint (the leeway): for each area, pick the task that adds the
-    currently least-represented work_type/context/criteria buckets.
-    """
-    by_area: dict[str, list[dict]] = defaultdict(list)
-    for t in search_rows:
-        by_area[t["area"]].append(t)
-    for a in by_area:
-        rng.shuffle(by_area[a])
-    dev: dict[str, dict] = {}
-    have: dict[str, Counter] = {"ctx": Counter(), "wt": Counter(), "cr": Counter()}
-    keyfns = {
-        "ctx": lambda t: ctx_bucket(t["est_tokens"], edges),
-        "wt": lambda t: t["work_type"],
-        "cr": lambda t: criteria_bucket(t["n_criteria"]),
-    }
-    for area in sorted(by_area, key=lambda a: rng.random()):
-        t = min(
-            by_area[area],
-            key=lambda t: (sum(have[d][keyfns[d](t)] for d in have), rng.random()),
-        )
-        dev[t["id"]] = t
-        for d in have:
-            have[d][keyfns[d](t)] += 1
-    return dev
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description="Build the frozen, coverage-maximizing LAB split")
     ap.add_argument("--force", action="store_true", help="Overwrite the committed lab_split.json")
@@ -254,82 +248,51 @@ def main() -> None:
     test_map = build_subset(rows, TEST_SIZE, rng, forces=test_forces, dims=standard_dims())
     test_ids = set(test_map)
 
-    # ---- SEARCH (disjoint): same procedure, more leeway (over-weight large, fewer floors) ----
-    pool = [t for t in rows if t["id"] not in test_ids]
-    search_forces = [
-        (is_large, SEARCH_MIN_LARGE),                                  # over-weight large (optimization signal)
-        (lambda t: t["work_type"] == "research", SEARCH_MIN_RESEARCH),
-    ]
-    search_map = build_subset(pool, SEARCH_SIZE, rng, forces=search_forces, dims=standard_dims())
-    search_rows = list(search_map.values())
-
-    # ---- DEV: one task per practice area, spread across context buckets ----
-    # Drawn from the initial search sample (to match its area/context structure), then
-    # REMOVED from search below so dev is an INDEPENDENT gate, not a subset of search.
-    #
-    # NOTE (kept deliberately, do not "clean up" in place): this draw-dev-from-search-
-    # then-carve-it-out shape only exists to keep the *already-frozen* dev task list
-    # byte-identical now that search must exclude it — all dev results are keyed to it.
-    # If you ADAPT this to another dataset or REGENERATE from scratch, simplify to the
-    # obvious form: build `test`, then `dev` (one-per-area from rows - test), then
-    # `search` (from rows - test - dev) — three mutually disjoint sets, no carve-out/
-    # top-up, and drop build_dev's dependency on `search_rows`.
-    dev_map = build_dev(search_rows, edges, rng)
-
-    # ---- Make SEARCH disjoint from DEV (and test), keeping |search| == SEARCH_SIZE ----
-    # Drop the dev tasks and top back up from the remaining pool with the same
-    # proportional fill. Done AFTER the dev draw so the RNG sequence for test/dev is
-    # unchanged (those frozen lists reproduce identically; only search's 24 dev slots
-    # are swapped for fresh non-dev/non-test tasks).
-    for d in dev_map:
-        search_map.pop(d, None)
-    universe = [t for t in rows if t["id"] not in test_ids and t["id"] not in dev_map]
-    fill_to_proportions(universe, search_map, SEARCH_SIZE, rng, standard_dims())
+    # ---- DEV: frozen fast-iteration gate (id list is the contract; see DEV_IDS) ----
+    missing = [i for i in DEV_IDS if i not in by_id]
+    if missing:
+        raise SystemExit(f"DEV_IDS not found in profile: {missing}")
+    overlap = test_ids & set(DEV_IDS)
+    if overlap:
+        raise SystemExit(f"dev overlaps test (the held-out set must stay disjoint): {overlap}")
 
     test_l = sorted(test_ids)
-    search_l = sorted(search_map)
-    dev_l = sorted(dev_map)
+    dev_l = sorted(DEV_IDS)
 
     split = {
         "seed": SEED,
         "source_repo": "https://github.com/harveyai/harvey-labs",
         "source_commit": _source_commit(),
         "note": (
-            "Frozen, coverage-maximizing approximation of Harvey's unpublished split. "
-            "test stratified by area and forced to cover context-size buckets (incl. the "
-            ">1M-token matter), work_type (incl. research), xlsx/pptx handling, and "
-            "multi-deliverable tasks. All splits use the same procedure (forced extremes + "
-            ">=1/area + multi-dimensional proportional fill over area/work_type/criteria/xlsx); "
-            "search (optimization set) uses looser forces and over-weights large tasks. "
-            "test, search, and dev are MUTUALLY DISJOINT; dev is one task per practice area "
-            "(drawn with search's structure, then held out of search so it is an independent "
-            "gate). Task-id lists below are the reproducibility contract."
+            "Frozen, coverage-maximizing approximation of Harvey's unpublished split. Two splits: "
+            "`test` (held-out, final reporting only) and `dev` (small fast-iteration gate the "
+            "meta-harness optimizes against). test is stratified by area and forced to cover "
+            "context-size buckets (incl. the >1M-token matter), work_type (incl. research), "
+            "xlsx/pptx handling, and multi-deliverable tasks (forced extremes + >=1/area + "
+            "multi-dimensional proportional fill). dev is one task per practice area, held out of "
+            "test. Task-id lists below are the reproducibility contract."
         ),
         "total_tasks": len(rows),
         "context_token_quartiles": {"q25": edges[0], "q50": edges[1], "q75": edges[2]},
-        "counts": {"test": len(test_l), "search": len(search_l), "dev": len(dev_l)},
+        "counts": {"test": len(test_l), "dev": len(dev_l)},
         "coverage": {
             "test": coverage([by_id[i] for i in test_l], edges),
-            "search": coverage([by_id[i] for i in search_l], edges),
             "dev": coverage([by_id[i] for i in dev_l], edges),
         },
         "test": test_l,
-        "search": search_l,
         "dev": dev_l,
     }
     OUT_PATH.write_text(json.dumps(split, indent=2))
 
     print(f"wrote {OUT_PATH}")
     print(f"ctx quartiles: {edges}")
-    for s in ("test", "search", "dev"):
+    for s in ("test", "dev"):
         c = split["coverage"][s]
         print(f"\n[{s}] n={c['n']} areas={c['areas']}/24 max_tok={c['max_tokens']:,}")
         print(f"   work_type={c['work_type']}  ctx={c['ctx_bucket']}")
         print(f"   >1M={c['gt_1m_tokens']} research={c['research']} xlsx_deliv={c['xlsx_deliverable']} "
               f"pptx_src={c['pptx_source']} multi3+={c['multi_deliverable_3plus']}")
-    print(f"\noverlap test∩search={len(test_ids & set(search_l))}  "
-          f"dev∩search={len(set(dev_l) & set(search_l))}  dev∩test={len(set(dev_l) & test_ids)}  "
-          f"|search|={len(search_l)}")
+    print(f"\noverlap dev∩test={len(set(dev_l) & test_ids)}")
 
 
 if __name__ == "__main__":
