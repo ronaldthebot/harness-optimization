@@ -18,8 +18,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import _vendor  # noqa: F401
@@ -183,8 +184,57 @@ def _history_digest() -> str:
     return "\n".join(lines)
 
 
+def _seconds_until(hour12: int, minute: int, ampm: str) -> int:
+    """Seconds from now until the next occurrence of a 12h clock time (local)."""
+    now = datetime.now()
+    hour = hour12 % 12 + (12 if ampm.lower() == "pm" else 0)
+    target = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if target <= now:
+        target += timedelta(days=1)
+    return int((target - now).total_seconds())
+
+
+def _resume_wait(result) -> int | None:
+    """Seconds to wait before resuming an interrupted proposer, or None if not resumable.
+
+    Recoverable interruptions are the Claude **session limit** (wait until its reset) and
+    a **timeout** (resume promptly). Anything else (e.g. the proposer cleanly finished
+    without submitting) is not auto-resumed.
+    """
+    text = f"{getattr(result, 'text', '') or ''} {getattr(result, 'stderr', '') or ''}".lower()
+    limited = "session limit" in text
+    timed_out = result.exit_code == 124
+    if not (limited or timed_out):
+        return None
+    if limited:
+        m = re.search(r"resets\s+(\d{1,2}):(\d{2})\s*([ap]m)", text)
+        return _seconds_until(int(m[1]), int(m[2]), m[3]) + 120 if m else 1800
+    return 5  # timeout: resume promptly
+
+
+def _run_proposer(prompt: str, iteration: int, cfg: dict, resume: str | None = None):
+    """One proposer (sub)session via the subscription. resume=<session_id> continues it."""
+    return claude_wrapper.run(
+        prompt=prompt,
+        model="claude-opus-4-8",  # pinned for reproducibility (not the moving "opus" alias)
+        allowed_tools=PROPOSER_TOOLS,
+        skills=(None if resume else [str(SKILL_DIR)]),  # resumed session already has the skill
+        cwd=str(ROOT),
+        log_dir=str(LOGS_DIR / "proposer_sessions"),
+        name=f"iter{iteration}{'-resume' if resume else ''}",
+        timeout_seconds=cfg["propose_timeout"],
+        effort="max",
+        resume=resume,
+    )
+
+
 def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
-    """Call the Claude subscription proposer to write a new candidate harness."""
+    """Call the Claude subscription proposer to write a new candidate harness.
+
+    Auto-resumes the session if it is interrupted by the Claude session limit or a
+    timeout before submitting (waiting for the limit reset), so a long iteration is
+    not lost to the Team-plan quota — up to ``cfg['max_resume']`` resumes.
+    """
     best = frontier.get("best_harness") or BASELINE
     best_group = frontier.get("best_group")
     cached_frontier = f"results/dev/{best_group}/" if best_group else "results/dev/ (the frontier's last gate run)"
@@ -216,27 +266,34 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
         f"The outer loop will then evaluate your candidate on the full dev set (the gate)."
     )
 
+    resume_followup = (
+        f"Continue iteration {iteration} where you left off: finish validating your candidate "
+        f"against the frontier's cached dev scores (do NOT re-run the frontier), and write "
+        f"pending_eval.json to {PENDING} with name/hypothesis/changes/fix_tasks/regression_tasks/"
+        f"observed. If it isn't a real, regression-free improvement, refine it or try the next "
+        f"mechanism, then submit."
+    )
     os.environ.pop("CLAUDECODE", None)
     saved_key = os.environ.pop("ANTHROPIC_API_KEY", None)  # force subscription auth
     try:
-        result = claude_wrapper.run(
-            prompt=prompt,
-            model="claude-opus-4-8",  # pinned for reproducibility (not the moving "opus" alias)
-            allowed_tools=PROPOSER_TOOLS,
-            skills=[str(SKILL_DIR)],
-            cwd=str(ROOT),
-            log_dir=str(LOGS_DIR / "proposer_sessions"),
-            name=f"iter{iteration}",
-            timeout_seconds=cfg["propose_timeout"],
-            effort="max",
-        )
+        result = _run_proposer(prompt, iteration, cfg)
+        # Auto-resume: if the session was interrupted (Claude session limit / timeout) before
+        # submitting, resume it (waiting for the limit reset) rather than losing the iteration.
+        attempts = 0
+        while not PENDING.exists():
+            wait = _resume_wait(result)
+            if wait is None or attempts >= cfg["max_resume"]:
+                break
+            attempts += 1
+            print(f"  [meta] proposer interrupted (exit {result.exit_code}); resuming session "
+                  f"{result.session_id} in {wait}s (resume {attempts}/{cfg['max_resume']})")
+            time.sleep(wait)
+            result = _run_proposer(resume_followup, iteration, cfg, resume=result.session_id)
     finally:
         if saved_key:
             os.environ["ANTHROPIC_API_KEY"] = saved_key
 
     if result.exit_code != 0:
-        # Don't bail yet: a long session that hit the Claude limit / timeout often wrote a
-        # complete pending_eval.json (and its candidate file) before dying — honor it.
         print(f"  proposer exited {result.exit_code}: {(result.stderr or '')[:200]}")
     result.show()
     # Leakage audit: reject the iteration if the proposer touched the held-out test set.
@@ -319,8 +376,8 @@ def main() -> None:
                         "lucky single run can't win the frontier")
     p.add_argument("--min-delta", type=float, default=0.01,
                    help="Min cost-adjusted pooled-criterion improvement (fraction) over the incumbent "
-                        "to promote. 1% lets directionally-real, all-pass-corroborated gains compound "
-                        "(3% was empirically too strict — it blocked stacked +1.5-1.8pp wins on dev "
+                        "to promote. 0.01 lets directionally-real, all-pass-corroborated gains compound "
+                        "(0.03 was empirically too strict — it blocked stacked +1.5-1.8pp wins on dev "
                         "at trials=3)")
     p.add_argument("--cost-lambda", type=float, default=0.01,
                    help=f"Token-cost penalty weight: a harness averaging {COST_REF_TOKENS:,} "
@@ -342,6 +399,9 @@ def main() -> None:
     p.add_argument("--bill-to", default=DEFAULT_BILL_TO)
     p.add_argument("--propose-timeout", type=int, default=10800,
                    help="Proposer session timeout (s); larger now that it runs its own targeted evals")
+    p.add_argument("--max-resume", type=int, default=4,
+                   help="Max times to auto-resume a proposer session interrupted by the Claude "
+                        "session limit / timeout before giving up the iteration")
     p.add_argument("--skip-baseline", action="store_true")
     args = p.parse_args()
 
@@ -362,6 +422,7 @@ def main() -> None:
         "cost_lambda": args.cost_lambda,
         "allpass_tolerance": args.allpass_tolerance,
         "min_slice": args.min_slice,
+        "max_resume": args.max_resume,
     }
 
     # Seed the frontier with the baseline on the eval subset. Only run it if it hasn't
@@ -385,15 +446,27 @@ def main() -> None:
         log_iteration(0, {"name": BASELINE, "hypothesis": "vanilla baseline"}, agg, fr)
         print(f"[meta] baseline pooled criterion pass rate: {agg['pooled_criterion_pass_rate']:.1%}")
 
+    # A pending_eval.json already on disk (e.g. a candidate salvaged via a manual session
+    # resume) is consumed as the first iteration's candidate instead of being discarded.
+    preseeded = PENDING.exists()
+
     for it in range(1, args.iterations + 1):
         frontier = json.loads(FRONTIER.read_text()) if FRONTIER.exists() else {}
         print(f"\n[meta] === iteration {it} ===  frontier={frontier.get('best_harness')} @ {frontier.get('best_score', 0):.1%}")
-        if PENDING.exists():
-            PENDING.unlink()
 
         t0 = time.time()
-        candidates = propose(it, frontier, cfg)
-        print(f"[meta] proposed {len(candidates)} candidate(s) in {time.time() - t0:.0f}s")
+        if preseeded:
+            preseeded = False
+            try:
+                candidates = json.loads(PENDING.read_text()).get("candidates", [])
+            except (json.JSONDecodeError, ValueError):
+                candidates = []
+            print(f"[meta] consuming pre-existing pending_eval.json: {len(candidates)} candidate(s)")
+        else:
+            if PENDING.exists():
+                PENDING.unlink()
+            candidates = propose(it, frontier, cfg)
+            print(f"[meta] proposed {len(candidates)} candidate(s) in {time.time() - t0:.0f}s")
         for c in candidates:
             name = c.get("name")
             if not name or not validate_candidate(name):
