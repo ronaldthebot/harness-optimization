@@ -261,6 +261,28 @@ def _touched_test(result) -> bool:
     return any(n in hay for n in needles)
 
 
+def audit_slices(candidate: dict, min_slice: int) -> list[str]:
+    """Blocking reasons if a candidate's declared validation slices break the rules.
+
+    Enforces in code what the SKILL instructs: each of fix_tasks / regression_tasks must
+    have >= ``min_slice`` tasks drawn from the ``search`` split. ``search`` is disjoint
+    from ``dev`` (the promotion gate) and ``test`` (held-out), so requiring search
+    membership automatically keeps the proposer off both — it can't tune on the gate or
+    leak the held-out set.
+    """
+    search = set(json.loads(SPLIT_PATH.read_text())["search"])
+    reasons: list[str] = []
+    for key in ("fix_tasks", "regression_tasks"):
+        tasks = candidate.get(key) or []
+        if len(tasks) < min_slice:
+            reasons.append(f"{key} has {len(tasks)} tasks (< {min_slice} required)")
+        off_search = [t for t in tasks if t not in search]
+        if off_search:
+            reasons.append(f"{key} has tasks outside the search split (use search only — "
+                           f"it excludes dev/test): {off_search}")
+    return reasons
+
+
 def validate_candidate(name: str) -> bool:
     """Import-check a candidate harness module."""
     import subprocess
@@ -295,6 +317,9 @@ def main() -> None:
     p.add_argument("--allpass-tolerance", type=float, default=0.05,
                    help="Max allowed drop (fraction) in all-pass rate vs the incumbent before a "
                         "candidate is blocked from promotion, even if pooled criterion improves")
+    p.add_argument("--min-slice", type=int, default=5,
+                   help="Min tasks the proposer must declare in EACH of fix_tasks / regression_tasks "
+                        "(from search-minus-dev); candidates declaring fewer are skipped")
     p.add_argument("--parallel", type=int, default=8)
     p.add_argument("--judge-parallel", type=int, default=16)
     p.add_argument("--max-turns", type=int, default=200)
@@ -323,6 +348,7 @@ def main() -> None:
         "min_delta": args.min_delta,
         "cost_lambda": args.cost_lambda,
         "allpass_tolerance": args.allpass_tolerance,
+        "min_slice": args.min_slice,
     }
 
     # Seed the frontier with the baseline on the eval subset. Only run it if it hasn't
@@ -358,6 +384,10 @@ def main() -> None:
         for c in candidates:
             name = c.get("name")
             if not name or not validate_candidate(name):
+                continue
+            slice_issues = audit_slices(c, cfg["min_slice"])
+            if slice_issues:
+                print(f"[meta] skipping '{name}' — validation-slice rule violations: {slice_issues}")
                 continue
             print(f"[meta] evaluating candidate '{name}': {c.get('hypothesis', '')[:80]}")
             agg = evaluate_harness(name, iteration=it, cfg=cfg)

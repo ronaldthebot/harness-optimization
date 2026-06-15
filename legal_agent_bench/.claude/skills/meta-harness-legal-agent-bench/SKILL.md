@@ -146,16 +146,20 @@ whose value you can demonstrate **causally** over ones that merely look up on a 
 
 `splits/task_profile.json` has per-task stats: `area`, `work_type`, `n_criteria`, `est_tokens`,
 `n_docs`, `n_deliverables`, `has_xlsx_src`, `has_pptx_src`, `has_eml`, `has_xlsx_deliverable`.
-Use it to pick, **from the `search` split only** (never `test`):
+Pick tasks **only from the `search` split** (it is disjoint from `dev` and `test`, so you can
+neither tune on the gate nor leak the held-out set). You MUST declare, and actually run, at least:
 
-- a **fix slice** (~5–8 tasks) where your mechanism should help most. Match the slice to the
-mechanism, e.g.: compaction → highest `est_tokens`; completion/stop-hook → tasks that
+- a **fix slice** (**>= 5 tasks**, more if cheap) where your mechanism should help most. Match the
+slice to the mechanism, e.g.: compaction → highest `est_tokens`; completion/stop-hook → tasks that
 previously produced no/incomplete deliverable or have many `n_deliverables`; xlsx handling →
 `has_xlsx_deliverable`; long rubrics → high `n_criteria`.
-- a **regression slice** (~5–8 tasks) — a small representative sample across work_types / areas /
+- a **regression slice** (**>= 5 tasks**) — a representative sample across work_types / areas /
 sizes (mostly *not* in the fix slice) to catch collateral damage.
 
-Keep both slices small — this is the expensive part.
+The outer loop **rejects** a candidate whose `fix_tasks` or `regression_tasks` has fewer than 5
+tasks or any task outside `search`. (A single-trial 1–2 task A/B is too noisy to trust — see
+"Validation discipline".) Keep the slices as small as that floor allows — this is the expensive
+part — but no smaller.
 
 ## Workflow
 
