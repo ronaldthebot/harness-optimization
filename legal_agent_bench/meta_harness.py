@@ -235,8 +235,9 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
             os.environ["ANTHROPIC_API_KEY"] = saved_key
 
     if result.exit_code != 0:
-        print(f"  proposer failed (exit {result.exit_code}): {(result.stderr or '')[:300]}")
-        return []
+        # Don't bail yet: a long session that hit the Claude limit / timeout often wrote a
+        # complete pending_eval.json (and its candidate file) before dying — honor it.
+        print(f"  proposer exited {result.exit_code}: {(result.stderr or '')[:200]}")
     result.show()
     # Leakage audit: reject the iteration if the proposer touched the held-out test set.
     if _touched_test(result):
@@ -245,7 +246,11 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
     if not PENDING.exists():
         print("  proposer wrote no pending_eval.json")
         return []
-    return json.loads(PENDING.read_text()).get("candidates", [])
+    try:
+        return json.loads(PENDING.read_text()).get("candidates", [])
+    except (json.JSONDecodeError, ValueError):
+        print("  pending_eval.json is unparseable (likely truncated when the session died)")
+        return []
 
 
 def _touched_test(result) -> bool:
