@@ -55,7 +55,10 @@ The frozen, committed split (`splits/lab_split.json`) is a seeded approximation 
 
 - `test` (100) — held out; proportional-by-area + coverage floors; final reporting only.
 - `search` (200) — meta-harness optimization set; over-weighted toward large tasks.
-- `dev` (24 ⊂ search) — one task per practice area, context-bucket-spread; fast iteration.
+- `dev` (24) — one task per practice area, context-bucket-spread; fast-iteration gate.
+
+`test`, `search`, and `dev` are **mutually disjoint** (dev is held out of search), so the proposer's
+search A/B never tunes on the dev gate.
 
 The design rationale (why proportional for `test` vs. over-weighted for `search`, the coverage
 floors, context-size-by-tokens, the >1M-token matter, reproducibility) is documented in

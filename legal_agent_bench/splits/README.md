@@ -19,11 +19,13 @@ documented, seeded **approximation** over the 1,251 public tasks (pinned to harv
 |---|---:|---|---|
 | `test` | 100 | **held-out** final reporting; never seen during optimization | proportional-by-area + coverage floors |
 | `search` | 200 | **optimization set** the meta-harness iterates on (frontier chosen here) | coverage floors + proportional-area, **over-weighted toward large tasks** |
-| `dev` | 24 | fast-iteration / smoke subset of `search` | **one task per practice area**, balanced over work_type/context/criteria |
+| `dev` | 24 | fast-iteration gate (independent of `search`) | **one task per practice area**, balanced over work_type/context/criteria |
 
 All three use the **same procedure** — forced inclusions + ≥1/area + the multi-dimensional
 proportional fill — `search`/`dev` just with more leeway (looser forces; `search` over-weights
-large; `dev` is one-per-area). `test` is disjoint from `search`; `dev ⊂ search`. (`bringup` was
+large; `dev` is one-per-area). **`test`, `search`, and `dev` are mutually disjoint**: `dev` is
+drawn with `search`'s structure, then held out of `search` (which is topped back up to 200 from
+the remaining pool), so the proposer's `search` A/B never tunes on the `dev` gate. (`bringup` was
 removed — `dev` is now the smoke set.)
 
 The split sizes are **free knobs**, not fixed by a percentage: because we *force* coverage rather

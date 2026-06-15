@@ -12,8 +12,9 @@ The held-out `test` set is constructed to cover as many regimes as possible:
   - multi-deliverable (3+) tasks.
 Remaining test slots are filled proportionally by area. `search` is a disjoint
 proportional-by-area sample (with some large tasks + research forced in so the
-meta-harness can discover context-handling wins); `dev` ⊂ `search` is one task
-per practice area (context-bucket-spread) for cheap iteration.
+meta-harness can discover context-handling wins); `dev` is one task per practice
+area (context-bucket-spread) for cheap iteration, held out of `search` so the
+three splits are mutually disjoint and dev is an independent gate.
 
     uv run python splits/build_profile.py        # once, writes task_profile.json
     uv run python splits/build_split.py --force   # rebuild lab_split.json
@@ -262,8 +263,20 @@ def main() -> None:
     search_map = build_subset(pool, SEARCH_SIZE, rng, forces=search_forces, dims=standard_dims())
     search_rows = list(search_map.values())
 
-    # ---- DEV ⊂ SEARCH: one task per practice area, spread across context buckets ----
+    # ---- DEV: one task per practice area, spread across context buckets ----
+    # Drawn from the initial search sample (to match its area/context structure), then
+    # REMOVED from search below so dev is an INDEPENDENT gate, not a subset of search.
     dev_map = build_dev(search_rows, edges, rng)
+
+    # ---- Make SEARCH disjoint from DEV (and test), keeping |search| == SEARCH_SIZE ----
+    # Drop the dev tasks and top back up from the remaining pool with the same
+    # proportional fill. Done AFTER the dev draw so the RNG sequence for test/dev is
+    # unchanged (those frozen lists reproduce identically; only search's 24 dev slots
+    # are swapped for fresh non-dev/non-test tasks).
+    for d in dev_map:
+        search_map.pop(d, None)
+    universe = [t for t in rows if t["id"] not in test_ids and t["id"] not in dev_map]
+    fill_to_proportions(universe, search_map, SEARCH_SIZE, rng, standard_dims())
 
     test_l = sorted(test_ids)
     search_l = sorted(search_map)
@@ -280,8 +293,9 @@ def main() -> None:
             "multi-deliverable tasks. All splits use the same procedure (forced extremes + "
             ">=1/area + multi-dimensional proportional fill over area/work_type/criteria/xlsx); "
             "search (optimization set) uses looser forces and over-weights large tasks. "
-            "test disjoint from search; dev ⊂ search (one task per practice area). "
-            "Task-id lists below are the reproducibility contract."
+            "test, search, and dev are MUTUALLY DISJOINT; dev is one task per practice area "
+            "(drawn with search's structure, then held out of search so it is an independent "
+            "gate). Task-id lists below are the reproducibility contract."
         ),
         "total_tasks": len(rows),
         "context_token_quartiles": {"q25": edges[0], "q50": edges[1], "q75": edges[2]},
@@ -305,7 +319,9 @@ def main() -> None:
         print(f"   work_type={c['work_type']}  ctx={c['ctx_bucket']}")
         print(f"   >1M={c['gt_1m_tokens']} research={c['research']} xlsx_deliv={c['xlsx_deliverable']} "
               f"pptx_src={c['pptx_source']} multi3+={c['multi_deliverable_3plus']}")
-    print(f"\noverlap test∩search={len(test_ids & set(search_l))}  dev⊂search={set(dev_l)<=set(search_l)}")
+    print(f"\noverlap test∩search={len(test_ids & set(search_l))}  "
+          f"dev∩search={len(set(dev_l) & set(search_l))}  dev∩test={len(set(dev_l) & test_ids)}  "
+          f"|search|={len(search_l)}")
 
 
 if __name__ == "__main__":
