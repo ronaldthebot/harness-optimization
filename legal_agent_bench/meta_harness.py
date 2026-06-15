@@ -387,8 +387,10 @@ def main() -> None:
                 continue
             slice_issues = audit_slices(c, cfg["min_slice"])
             if slice_issues:
-                print(f"[meta] skipping '{name}' — validation-slice rule violations: {slice_issues}")
-                continue
+                # Don't discard the candidate (the proposer session is already spent and the
+                # dev eval is the real gate) — just flag the weak self-validation.
+                print(f"[meta] NOTE '{name}' under-validated by the proposer "
+                      f"(evaluating on dev anyway): {slice_issues}")
             print(f"[meta] evaluating candidate '{name}': {c.get('hypothesis', '')[:80]}")
             agg = evaluate_harness(name, iteration=it, cfg=cfg)
             fr = update_frontier(name, agg, cfg)

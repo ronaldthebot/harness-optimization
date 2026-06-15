@@ -156,10 +156,12 @@ previously produced no/incomplete deliverable or have many `n_deliverables`; xls
 - a **regression slice** (**>= 5 tasks**) — a representative sample across work_types / areas /
 sizes (mostly *not* in the fix slice) to catch collateral damage.
 
-The outer loop **rejects** a candidate whose `fix_tasks` or `regression_tasks` has fewer than 5
-tasks or any task outside `search`. (A single-trial 1–2 task A/B is too noisy to trust — see
-"Validation discipline".) Keep the slices as small as that floor allows — this is the expensive
-part — but no smaller.
+This >=5 + >=5 floor is **mandatory** — a single-trial 1–2 task A/B is too noisy to trust (see
+"Validation discipline"), and shipping an under-validated candidate wastes a full dev eval on what
+is usually noise. The outer loop will flag a candidate whose slices are too small or include
+non-`search` tasks (and still evaluate it), so do the validation properly *before* you finish:
+expand the slice rather than declare victory on 1–2 tasks. Keep the slices as small as the floor
+allows — this is the expensive part — but no smaller.
 
 ## Workflow
 
