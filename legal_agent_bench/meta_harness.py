@@ -138,6 +138,46 @@ def log_iteration(iteration: int, candidate: dict, agg: dict, frontier: dict) ->
         )
 
 
+def _history_digest() -> str:
+    """Summarize the frontier lineage + evaluated-but-not-promoted candidates.
+
+    Surfaced to the proposer so it (a) knows exactly which mechanisms are already
+    stacked in the current frontier, and (b) can COMPOUND a validated mechanism that
+    never got promoted instead of re-deriving it or orphaning it — the dominant waste
+    observed historically (e.g. a validated fix branched off the wrong parent and was
+    never stacked onto the true frontier).
+    """
+    if not SUMMARY.exists():
+        return "(no iteration history yet)"
+    rows = [json.loads(line) for line in SUMMARY.read_text().splitlines() if line.strip()]
+    promoted: list[str] = []
+    for r in rows:
+        fb = r.get("frontier_best")
+        if fb and fb not in promoted:
+            promoted.append(fb)
+    best_by_name: dict[str, dict] = {}
+    for r in rows:
+        h = r.get("harness")
+        if h and h != BASELINE and h not in promoted:
+            prev = best_by_name.get(h)
+            if prev is None or r.get("dev_pooled_criterion_pass_rate", 0) > prev.get("dev_pooled_criterion_pass_rate", 0):
+                best_by_name[h] = r
+    lines = [f"Frontier lineage (mechanisms already stacked, oldest->newest): {' -> '.join(promoted) or '(none)'}"]
+    if best_by_name:
+        lines.append(
+            "Evaluated but NOT promoted — a candidate here may be a real mechanism lost to "
+            "eval noise (esp. deterministic/strictly-additive ones). If one is NOT already in "
+            "the lineage above, COMPOUNDING it onto the current frontier is often higher-value "
+            "than a brand-new idea:"
+        )
+        for h, r in sorted(best_by_name.items(), key=lambda kv: -kv[1].get("dev_pooled_criterion_pass_rate", 0)):
+            lines.append(
+                f"  - {h}: dev pooled {r.get('dev_pooled_criterion_pass_rate', 0):.1%}, "
+                f"all-pass {r.get('all_pass_rate', 0):.1%}"
+            )
+    return "\n".join(lines)
+
+
 def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
     """Call the Claude subscription proposer to write a new candidate harness."""
     best = frontier.get("best_harness") or BASELINE
@@ -150,6 +190,7 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
         f"directly, so your ONE new mechanism compounds on top of every prior win "
         f"(cp agents/{best}.py agents/<name>.py, then edit). A/B your candidate against {best}, "
         f"not the vanilla baseline.\n\n"
+        f"{_history_digest()}\n\n"
         f"Run history and trajectories:\n"
         f"- frontier: {FRONTIER}\n"
         f"- evolution summary: {SUMMARY}\n"

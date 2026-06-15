@@ -110,6 +110,38 @@ Put these in your candidate file (+ any helper/prompt/skill files). Tool executi
 always return a string result; never let an exception escape the loop. Remember: these are
 examples — the goal is any general mechanism that improves the harness, validated by A/B testing.
 
+## Compounding & validation discipline (this is where past iterations lost the most value)
+
+**Compound, don't orphan.** Always start from the *current frontier* file — the prompt names it and
+prints its lineage plus the candidates that were *evaluated but not promoted*. The frontier file's
+module docstring is the **source of truth for which mechanisms are already stacked** — read it first.
+Two recurring, expensive mistakes to avoid: (a) branching off an older harness so a validated
+mechanism never lands on the true frontier; (b) re-deriving something already inside it. If a
+mechanism in the "not-promoted" list is **not yet in the frontier**, compounding it is often
+higher-value than a brand-new idea — several past ones were genuinely additive and were rejected by
+eval *noise*, not because they failed.
+
+**Two classes of mechanism, validated differently — pick the validation that fits:**
+
+- **Environment / IO fixes** (tool-call-arg repair, deliverable placement, loop/stop hooks, retries,
+  format pipelines). Deterministic and *strictly additive*: they fire only on a specific broken state
+  and are a byte-for-byte no-op otherwise. **Validate CAUSALLY, not with a noisy live A/B**: replay
+  the shipped logic over the frontier's existing transcripts/outputs to prove it (i) fires on exactly
+  the broken runs and (ii) is identical on every healthy run (zero false positives), then re-score the
+  recovered output with the real judge *offline* (no model rollout). A clean causal proof beats any
+  small live delta — and these tend to **transfer across models**, because they fix the
+  harness/provider/grader, not the model.
+- **Model-behaviour changes** (system-prompt playbooks, compaction, best-of-N, self-review). These
+  alter *every* run and are model-specific. They **cannot be judged on one trial**: on dev,
+  single-trial pooled swings ~5pp and ~1/3 of tasks are "blowup-prone" (one trial collapses to ~0 on
+  an intermittent crash). Judge them on **pooled-over-criteria across the slice with >=2 trials**
+  (3 is the dev gate), never on a single-trial per-task number.
+
+**Noise rules.** Your own A/B is usually a tiny slice (often 1–7 tasks); treat its per-task numbers as
+*directional only*. Never claim an improvement from a single-trial single-task swing — the full
+3-trial dev eval is the real gate and a 1-trial-slice "win" usually washes out. Prefer mechanisms
+whose value you can demonstrate **causally** over ones that merely look up on a lucky draw.
+
 ## Selecting tasks with the profile stats
 
 `splits/task_profile.json` has per-task stats: `area`, `work_type`, `n_criteria`, `est_tokens`,
@@ -127,9 +159,13 @@ Keep both slices small — this is the expensive part.
 
 ## Workflow
 
-1. **Analyze.** Read `logs/meta/frontier.json`, `logs/meta/evolution_summary.jsonl`, and several
-  `scores.json` + `transcript.jsonl` under `results/dev/` or`results/search/` — failures and passes. Find the dominant failure mode.  **Do NOT read** `results/test/`** (held-out — leakage).
-2. **Hypothesize.** One falsifiable claim: " raises criterion pass rate because ."
+1. **Analyze.** Read the frontier file's **docstring** (what's already stacked) and the prompt's
+  lineage + not-promoted digest; then `logs/meta/evolution_summary.jsonl` and several `scores.json` +
+  `transcript.jsonl` under `results/dev/` or `results/search/` — failures and passes. Find the
+  dominant failure mode, and check whether a not-promoted validated mechanism should simply be
+  compounded. **Do NOT read** `results/test/`** (held-out — leakage).
+2. **Hypothesize.** One falsifiable claim: " raises criterion pass rate because ", and decide which
+  validation class it is (causal vs multi-trial, per "Validation discipline").
 3. **Research** best practices for the mechanism + the legal-work pattern.
 4. **Implement.** Copy the frontier file to `agents/<name>.py` and edit in your one mechanism.
   Smoke-check the import: `uv run python -c "from agents.<name> import Harness; Harness()"`.
