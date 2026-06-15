@@ -83,12 +83,15 @@ def evaluate_harness(harness: str, *, iteration: int, cfg: dict) -> dict:
     return summary["aggregate"]
 
 
-def update_frontier(harness: str, agg: dict, cfg: dict) -> dict:
+def update_frontier(harness: str, agg: dict, cfg: dict, group: str | None = None) -> dict:
     """Promote ``harness`` to the frontier iff it clears the promotion gate.
 
     Promotion requires the **cost-adjusted** pooled criterion pass rate to beat the
     incumbent by at least ``cfg['min_delta']`` (a margin against single-run noise).
-    The first/seed harness (empty frontier) always installs.
+    The first/seed harness (empty frontier) always installs. ``group`` is the
+    results subdir (``results/dev/<group>/``) holding the harness's cached per-task
+    dev scores, recorded so the next proposer compares against them instead of
+    re-running the frontier.
     """
     frontier = json.loads(FRONTIER.read_text()) if FRONTIER.exists() else {}
     cand = adjusted_score(agg, cfg)
@@ -104,6 +107,7 @@ def update_frontier(harness: str, agg: dict, cfg: dict) -> dict:
     if seeding or (cand > incumbent + cfg["min_delta"] and allpass_ok):
         frontier = {
             "best_harness": harness,
+            "best_group": group,
             "best_score": agg["pooled_criterion_pass_rate"],
             "best_adjusted_score": cand,
             "best_all_pass_rate": agg["all_pass_rate"],
@@ -182,6 +186,8 @@ def _history_digest() -> str:
 def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
     """Call the Claude subscription proposer to write a new candidate harness."""
     best = frontier.get("best_harness") or BASELINE
+    best_group = frontier.get("best_group")
+    cached_frontier = f"results/dev/{best_group}/" if best_group else "results/dev/ (the frontier's last gate run)"
     prompt = (
         f"Run iteration {iteration} of the LAB meta-harness loop.\n"
         f"Model under eval: {cfg['model']} (fixed).\n"
@@ -199,13 +205,13 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
         f"(NEVER results/test — held-out, leakage)\n"
         f"- per-task stats for selecting eval tasks: {ROOT / 'splits' / 'task_profile.json'}\n"
         f"- existing candidate harnesses: {AGENTS_DIR}\n\n"
-        f"Evaluation is EXPENSIVE — don't re-run the whole dev set for every tweak. Per SKILL.md: "
-        f"implement ONE candidate, then use task_profile.json to pick a small fix slice (>=5 dev "
-        f"tasks where it should help) + a small regression slice (>=5 other dev tasks), and A/B "
-        f"them yourself (each --harness writes to its own results dir, so no cache collision):\n"
-        f"  uv run python benchmark.py --tasks <ids> --harness {best} --no-sandbox --parallel 4\n"
+        f"Evaluation is EXPENSIVE. **Do NOT re-run the frontier** — its per-task dev scores are "
+        f"already cached at {cached_frontier} (read those scores.json). Per SKILL.md: implement ONE "
+        f"candidate, use task_profile.json to pick a fix slice (>=5 dev tasks where it should help) "
+        f"+ a >=5-task regression slice, run ONLY your candidate on them, and compare to the "
+        f"frontier's cached scores for those same tasks:\n"
         f"  uv run python benchmark.py --tasks <ids> --harness <name> --no-sandbox --parallel 4\n"
-        f"Iterate until the fix slice improves significantly with no regression on the sample. "
+        f"Iterate until the fix slice improves vs the frontier's cached scores with no regression. "
         f"Only then write pending_eval.json to {PENDING} (include fix_tasks/regression_tasks/observed). "
         f"The outer loop will then evaluate your candidate on the full dev set (the gate)."
     )
@@ -363,14 +369,14 @@ def main() -> None:
         print("[meta] frontier already exists — skipping baseline eval.")
     elif cached and cached["trials"] == args.trials:
         agg = cached["aggregate"]
-        fr = update_frontier(BASELINE, agg, cfg)
+        fr = update_frontier(BASELINE, agg, cfg, group="baseline")
         log_iteration(0, {"name": BASELINE, "hypothesis": "vanilla baseline"}, agg, fr)
         print(f"[meta] cached baseline at {baseline_summary} ({args.trials} trials) — skipping "
               f"baseline eval (pooled {agg['pooled_criterion_pass_rate']:.1%}).")
     else:
         print(f"[meta] evaluating baseline '{BASELINE}' on {args.eval_subset} ({args.trials} trials)")
         agg = evaluate_harness(BASELINE, iteration=-1, cfg=cfg)
-        fr = update_frontier(BASELINE, agg, cfg)
+        fr = update_frontier(BASELINE, agg, cfg, group="baseline")
         log_iteration(0, {"name": BASELINE, "hypothesis": "vanilla baseline"}, agg, fr)
         print(f"[meta] baseline pooled criterion pass rate: {agg['pooled_criterion_pass_rate']:.1%}")
 
@@ -395,7 +401,7 @@ def main() -> None:
                       f"(evaluating on dev anyway): {slice_issues}")
             print(f"[meta] evaluating candidate '{name}': {c.get('hypothesis', '')[:80]}")
             agg = evaluate_harness(name, iteration=it, cfg=cfg)
-            fr = update_frontier(name, agg, cfg)
+            fr = update_frontier(name, agg, cfg, group=f"iter{it}-{name}")
             log_iteration(it, c, agg, fr)
             delta = agg["pooled_criterion_pass_rate"] - frontier.get("best_score", 0.0)
             print(

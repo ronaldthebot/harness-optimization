@@ -185,18 +185,17 @@ never appears in dev cannot be confirmed here — that's a known limitation of t
 4. **Implement.** Copy the frontier file to `agents/<name>.py` and edit in your one mechanism.
   Smoke-check the import: `uv run python -c "from agents.<name> import Harness; Harness()"`.
 5. **Select** the fix slice + regression slice from `splits/task_profile.json` (see above).
-6. **A/B evaluate yourself** (Bash) on those tasks — the current **frontier** harness first
-  (cached, reused across iterations), then your candidate:
+6. **A/B evaluate yourself** (Bash). **Do NOT re-run the frontier** — its per-task dev scores are
+  already cached (the prompt gives the path, `results/dev/<frontier_group>/…/scores.json`). Run only
+  your candidate on the fix+regression slice:
 
 ```bash
-uv run python benchmark.py --tasks <fix+regr ids> --harness <frontier_name> --no-sandbox --parallel 4
-uv run python benchmark.py --tasks <fix+regr ids> --harness <your_name>   --no-sandbox --parallel 4
+uv run python benchmark.py --tasks <fix+regr ids> --harness <your_name> --no-sandbox --parallel 4
 ```
 
-   Each `--harness` writes to its own `results/custom/<harness>/…` dir (the group defaults to the
-   harness name), so the candidate is genuinely re-run rather than reading the frontier's cache.
-   Compare pooled criterion pass rate on the fix slice and on the regression slice (read the
-   per-run `scores.json`, or the printed summary).
+   Then compare your candidate's per-task `scores.json` against the frontier's **cached** scores for
+   those same tasks (read both `scores.json`). This is exactly what the gate does (your fresh eval
+   vs the frontier's cached score), and it halves the rollouts.
 7. **Iterate.** If the fix slice doesn't improve significantly, or the regression slice drops,
   revise the candidate and re-run step 6. **Only finish when the candidate shows a significant
    improvement on the fix slice AND no meaningful regression on the control sample.**
