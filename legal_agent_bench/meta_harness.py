@@ -95,9 +95,17 @@ def update_frontier(harness: str, agg: dict, cfg: dict, group: str | None = None
     re-running the frontier.
     """
     frontier = json.loads(FRONTIER.read_text()) if FRONTIER.exists() else {}
-    cand = adjusted_score(agg, cfg)
-    incumbent = frontier.get("best_adjusted_score", -1.0)
     seeding = not frontier
+    cand = adjusted_score(agg, cfg)
+    # Recompute the incumbent's adjusted score under the CURRENT cfg rather than trusting the
+    # stored value: cost_lambda can differ between runs, and comparing a challenger's fresh
+    # adjusted score to one computed under an old lambda is apples-to-oranges (it let a worse
+    # harness promote at a lambda boundary). Recomputing keeps both sides lambda-consistent.
+    incumbent = -1.0 if seeding else adjusted_score(
+        {"pooled_criterion_pass_rate": frontier["best_score"],
+         "mean_total_tokens": frontier["best_mean_tokens"]},
+        cfg,
+    )
     # Guardrail: pooled criterion is the dense objective, but never promote a candidate
     # whose (sparse) all-pass rate craters vs the incumbent, even if pooled improves.
     allpass_ok = agg["all_pass_rate"] >= frontier.get("best_all_pass_rate", -1.0) - cfg["allpass_tolerance"]
