@@ -51,17 +51,21 @@ Writes `results/<run-id>/{config.json,transcript.jsonl,metrics.json,output/,scor
 ## Splits
 
 The frozen, committed split (`splits/lab_split.json`) is a seeded approximation of Harvey's
-*unpublished* train/test split over the 1,251 public tasks:
+*unpublished* train/test split over the 1,251 public tasks — two disjoint sets:
 
 - `test` (100) — held out; proportional-by-area + coverage floors; final reporting only.
-- `search` (200) — meta-harness optimization set; over-weighted toward large tasks.
-- `dev` (24) — one task per practice area, context-bucket-spread; fast-iteration gate.
+- `dev` (24) — one task per practice area, context-bucket-spread; the fast-iteration gate the
+  meta-harness optimizes against (the proposer pre-checks subsets of it; the loop gates on all 24).
 
-`test`, `search`, and `dev` are **mutually disjoint** (dev is held out of search), so the proposer's
-search A/B never tunes on the dev gate.
+> **Limitation — the dev gate bounds what can be optimized.** With only 24 dev tasks, the loop can
+> only discover and confirm fixes for failure modes that actually *occur in dev*. An issue absent
+> from dev won't be surfaced or promoted, even if it's common on the full benchmark. The optimized
+> harness is therefore shaped by dev's failure distribution; a **larger dev set would expand the
+> reachable improvements** (at proportionally higher eval cost). `test` is the guard that the dev-
+> driven wins generalize.
 
-The design rationale (why proportional for `test` vs. over-weighted for `search`, the coverage
-floors, context-size-by-tokens, the >1M-token matter, reproducibility) is documented in
+The design rationale (the `test` coverage floors, context-size-by-tokens, the >1M-token matter,
+reproducibility) is documented in
 [`splits/README.md`](splits/README.md). Regenerate with `build_profile.py` then
 `build_split.py --force`.
 

@@ -31,7 +31,7 @@ def _load_subset(subset: str | None, tasks_arg: str | None) -> list[str]:
         return [t.strip() for t in tasks_arg.split(",") if t.strip()]
     split = json.loads(SPLIT_PATH.read_text())
     if subset not in split:
-        raise ValueError(f"unknown subset {subset!r}; choose from test/search/dev")
+        raise ValueError(f"unknown subset {subset!r}; choose from test/dev")
     return split[subset]
 
 
@@ -214,7 +214,7 @@ def run_benchmark(
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Sweep a harness over a split subset")
-    p.add_argument("--subset", default="dev", help="test/search/dev (default: dev)")
+    p.add_argument("--subset", default="dev", help="test/dev (default: dev)")
     p.add_argument("--tasks", default=None, help="Comma-separated task ids (overrides --subset)")
     p.add_argument("--group", default=None,
                    help="Run name under results/<split>/<name> (default: the harness name, so "

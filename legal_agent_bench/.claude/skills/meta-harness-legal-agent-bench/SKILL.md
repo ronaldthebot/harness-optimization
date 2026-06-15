@@ -11,8 +11,9 @@ hypothesis, implement ONE new candidate harness, **validate it surgically on a f
 tasks**, and only finish once it shows a real improvement. Then write `pending_eval.json`.
 
 **Evaluation is EXPENSIVE.** Each task is a long DeepSeek-V4-Pro rollout (minutes, up to ~1M
-tokens) plus ~60 LLM-judge calls. Do **not** run the whole search set. Be a scientist: pick the
-few tasks where your fix should bite, plus a small control sample for regressions.
+tokens) plus ~60 LLM-judge calls. Do **not** re-run the whole dev set for every tweak. Be a
+scientist: pick the few dev tasks where your fix should bite, plus a small control sample for
+regressions.
 
 ## Goal
 
@@ -26,7 +27,7 @@ criterion pass rate** (dense); the all-pass rate is the headline but too sparse 
 - **One mechanism per candidate.** Identify a specific failure mode from trajectories, then target it. No speculative "and also..." changes.
 - **Anti-overfitting:** no task-specific hints, never reference task names/ids/practice areas in harness *code*. (Selecting specific tasks to *measure* on is fine — that's experiment design, not overfitting — but the harness itself must help a lawyer on MANY unfamiliar matters.)
 - **Scoring hygiene.** The judge reads files from `output/` (and for criteria without an explicit deliverable list, it loads *every* file there). So your harness must keep `output/` clean: write ONLY final deliverables there, send scratch/intermediate/working files to `workspace/`, and write each deliverable under the **exact filename the task requests** (the deliverable matcher is fuzzy and can mis-resolve). Stray scratch files in `output/` are fed to the judge as if they were deliverables and can cost criteria you actually satisfied.
-- **NEVER touch the held-out test set.** Do not read `results/test/`**, do not inspect or select `test`-split tasks, do not look at test scores/trajectories. The `test` split is for final reporting only; reading it leaks the held-out set and invalidates the result. Work exclusively from `search` (and `dev`).
+- **NEVER touch the held-out test set.** Do not read `results/test/`**, do not inspect or select `test`-split tasks, do not look at test scores/trajectories. The `test` split is for final reporting only; reading it leaks the held-out set and invalidates the result. Work only with the `dev` split (the gate) and the general task pool.
 - Do NOT modify `run_task.py`, `benchmark.py`, `harness_api.py`, `meta_harness.py`, or any existing candidate. Only create your new `agents/<name>.py` (and prompt/text files it needs). You *copy* the frontier candidate's file to your new name and adapt the copy — that's how mechanisms compound — but never edit an existing candidate in place.
 
 ## Research
@@ -82,7 +83,7 @@ and optionally `context_overflow`.
 
 The harness is arbitrary Python around the fixed model. The items below are **illustrative ideas,
 not a checklist** — invent other mechanisms too. Whatever you try, **A/B-test every change
-carefully on a representative sample of `search` tasks that the change could affect** (see
+carefully on a representative sample of `dev` tasks that the change could affect** (see
 "Selecting tasks" below) before keeping it; only changes with a real, regression-free improvement
 survive. Beyond prompt/skills/loop tweaks you may:
 
@@ -149,34 +150,33 @@ proof. So a causal proof means "safe to stack, and it helps *when its failure oc
 to show up on dev; (2) a rare-but-proven additive fix is still worth keeping — it will surface in the
 next iteration's "not-promoted" list, so **compound it** onto the frontier (it's provably safe), and
 it will promote on a later draw that hits its failure. Optimize the metric the loop measures (dev
-pooled), using your search A/B + causal proof as cheap *predictors* of it.
+pooled), using your dev-slice A/B + causal proof as cheap *predictors* of it.
 
 ## Selecting tasks with the profile stats
 
 `splits/task_profile.json` has per-task stats: `area`, `work_type`, `n_criteria`, `est_tokens`,
 `n_docs`, `n_deliverables`, `has_xlsx_src`, `has_pptx_src`, `has_eml`, `has_xlsx_deliverable`.
-Pick tasks **only from the `search` split** (it is disjoint from `dev` and `test`, so you can
-neither tune on the gate nor leak the held-out set). You MUST declare, and actually run, at least:
+Your cheap pre-check pool is the **`dev` split** (the same 24 tasks the loop gates on — pre-checking
+a subset of them is fine and is how you predict the gate; **never** touch `test`). Pick at least:
 
-- a **fix slice** (**>= 5 tasks**, more if cheap) where your mechanism should help most. Match the
-slice to the mechanism, e.g.: compaction → highest `est_tokens`; completion/stop-hook → tasks that
-previously produced no/incomplete deliverable or have many `n_deliverables`; xlsx handling →
+- a **fix slice** (**>= 5 dev tasks**) where your mechanism should help most. Match the slice to the
+mechanism, e.g.: compaction → highest `est_tokens`; completion/stop-hook → tasks that previously
+produced no/incomplete deliverable or have many `n_deliverables`; xlsx handling →
 `has_xlsx_deliverable`; long rubrics → high `n_criteria`.
-- a **regression slice** (**>= 5 tasks**) — a representative sample across work_types / areas /
+- a **regression slice** (**>= 5 dev tasks**) — a representative sample across work_types / areas /
 sizes (mostly *not* in the fix slice) to catch collateral damage.
 
-This >=5 + >=5 floor is **mandatory** — a single-trial 1–2 task A/B is too noisy to trust (see
-"Validation discipline"), and shipping an under-validated candidate wastes a full dev eval on what
-is usually noise. The outer loop will flag a candidate whose slices are too small or include
-non-`search` tasks (and still evaluate it), so do the validation properly *before* you finish:
-expand the slice rather than declare victory on 1–2 tasks. Keep the slices as small as the floor
-allows — this is the expensive part — but no smaller.
+This >=5 + >=5 floor matters — a single-trial 1–2 task A/B is too noisy to trust (see "Validation
+discipline"). The outer loop will flag (and still evaluate) a candidate whose slices are too small
+or touch non-dev tasks, so do the validation properly *before* you finish: expand the slice rather
+than declare victory on 1–2 tasks. (With only 24 dev tasks, a fix mechanism whose target failure
+never appears in dev cannot be confirmed here — that's a known limitation of the small gate.)
 
 ## Workflow
 
 1. **Analyze.** Read the frontier file's **docstring** (what's already stacked) and the prompt's
   lineage + not-promoted digest; then `logs/meta/evolution_summary.jsonl` and several `scores.json` +
-  `transcript.jsonl` under `results/dev/` or `results/search/` — failures and passes. Find the
+  `transcript.jsonl` under `results/dev/` — failures and passes. Find the
   dominant failure mode, and check whether a not-promoted validated mechanism should simply be
   compounded. **Do NOT read** `results/test/`** (held-out — leakage).
 2. **Hypothesize.** One falsifiable claim: " raises criterion pass rate because ", and how you'll
@@ -209,7 +209,7 @@ uv run python benchmark.py --tasks <fix+regr ids> --harness <your_name>   --no-s
     {"name": "<snake_name>",
      "hypothesis": "<falsifiable claim>",
      "changes": "<what changed + techniques/sources used>",
-     "fix_tasks": ["<search task ids you targeted>"],
+     "fix_tasks": ["<dev task ids you targeted>"],
      "regression_tasks": ["<control sample ids>"],
      "observed": "fix slice <baseline%> -> <candidate%>; regression <baseline%> -> <candidate%>"}
   ]

@@ -194,19 +194,19 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
         f"Run history and trajectories:\n"
         f"- frontier: {FRONTIER}\n"
         f"- evolution summary: {SUMMARY}\n"
-        f"- past runs (transcripts/scores): results/dev, results/search, results/custom, "
-        f"results/bringup-old (NEVER results/test — held-out, leakage)\n"
+        f"- past runs (transcripts/scores): results/dev, results/custom "
+        f"(NEVER results/test — held-out, leakage)\n"
         f"- per-task stats for selecting eval tasks: {ROOT / 'splits' / 'task_profile.json'}\n"
         f"- existing candidate harnesses: {AGENTS_DIR}\n\n"
-        f"Evaluation is EXPENSIVE — do NOT run the whole search set. Per SKILL.md: implement ONE "
-        f"candidate, then use task_profile.json to pick a small fix slice (search tasks where it "
-        f"should help) + a small regression sample, and A/B them yourself (each --harness writes "
-        f"to its own results dir, so no cache collision):\n"
+        f"Evaluation is EXPENSIVE — don't re-run the whole dev set for every tweak. Per SKILL.md: "
+        f"implement ONE candidate, then use task_profile.json to pick a small fix slice (>=5 dev "
+        f"tasks where it should help) + a small regression slice (>=5 other dev tasks), and A/B "
+        f"them yourself (each --harness writes to its own results dir, so no cache collision):\n"
         f"  uv run python benchmark.py --tasks <ids> --harness {best} --no-sandbox --parallel 4\n"
         f"  uv run python benchmark.py --tasks <ids> --harness <name> --no-sandbox --parallel 4\n"
         f"Iterate until the fix slice improves significantly with no regression on the sample. "
         f"Only then write pending_eval.json to {PENDING} (include fix_tasks/regression_tasks/observed). "
-        f"The outer loop will then evaluate your candidate on the full dev set."
+        f"The outer loop will then evaluate your candidate on the full dev set (the gate)."
     )
 
     os.environ.pop("CLAUDECODE", None)
@@ -264,22 +264,21 @@ def _touched_test(result) -> bool:
 def audit_slices(candidate: dict, min_slice: int) -> list[str]:
     """Blocking reasons if a candidate's declared validation slices break the rules.
 
-    Enforces in code what the SKILL instructs: each of fix_tasks / regression_tasks must
-    have >= ``min_slice`` tasks drawn from the ``search`` split. ``search`` is disjoint
-    from ``dev`` (the promotion gate) and ``test`` (held-out), so requiring search
-    membership automatically keeps the proposer off both — it can't tune on the gate or
-    leak the held-out set.
+    Checks what the SKILL instructs: each of fix_tasks / regression_tasks should have
+    >= ``min_slice`` tasks drawn from the ``dev`` split (the proposer's cheap pre-check
+    pool, which is also the gate); the held-out ``test`` split must never appear. This is
+    advisory — the loop warns but still evaluates (the full dev eval is the real gate).
     """
-    search = set(json.loads(SPLIT_PATH.read_text())["search"])
+    split = json.loads(SPLIT_PATH.read_text())
+    dev = set(split["dev"])
     reasons: list[str] = []
     for key in ("fix_tasks", "regression_tasks"):
         tasks = candidate.get(key) or []
         if len(tasks) < min_slice:
-            reasons.append(f"{key} has {len(tasks)} tasks (< {min_slice} required)")
-        off_search = [t for t in tasks if t not in search]
-        if off_search:
-            reasons.append(f"{key} has tasks outside the search split (use search only — "
-                           f"it excludes dev/test): {off_search}")
+            reasons.append(f"{key} has {len(tasks)} tasks (< {min_slice} recommended)")
+        off_dev = [t for t in tasks if t not in dev]
+        if off_dev:
+            reasons.append(f"{key} has non-dev tasks (validate on dev; test is held out): {off_dev}")
     return reasons
 
 
@@ -302,7 +301,7 @@ def validate_candidate(name: str) -> bool:
 def main() -> None:
     p = argparse.ArgumentParser(description="Meta-harness loop for Harvey LAB")
     p.add_argument("--iterations", type=int, default=5)
-    p.add_argument("--eval-subset", default="dev", help="Split subset to optimize on (dev/search)")
+    p.add_argument("--eval-subset", default="dev", help="Split subset to optimize on (dev; test is held out)")
     p.add_argument("--trials", type=int, default=3,
                    help="Rollouts per task on the eval subset; >1 averages out model noise so a "
                         "lucky single run can't win the frontier")
