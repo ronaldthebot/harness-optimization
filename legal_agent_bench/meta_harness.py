@@ -2,9 +2,10 @@
 
 Outer loop: evaluate the current frontier harness, ask a Claude proposer (run on
 the CLI *subscription*, not an API key) to read the run history + failed/passed
-trajectories and write ONE new candidate harness (``agents/<name>.py`` subclassing
-``BaseHarness``), then benchmark it on the search/dev subset and update the
-frontier by **criterion pass rate**.
+trajectories and write ONE new candidate harness (``agents/<name>.py``, copied and
+adapted from the current frontier so wins compound), then benchmark it on the dev
+subset and update the frontier by **cost-adjusted pooled criterion pass rate**
+(with an all-pass guardrail). ``test`` is held out for final reporting only.
 
     uv run python meta_harness.py --iterations 5 --eval-subset dev
 
@@ -319,8 +320,8 @@ def main() -> None:
                    help="Max allowed drop (fraction) in all-pass rate vs the incumbent before a "
                         "candidate is blocked from promotion, even if pooled criterion improves")
     p.add_argument("--min-slice", type=int, default=5,
-                   help="Min tasks the proposer must declare in EACH of fix_tasks / regression_tasks "
-                        "(from search-minus-dev); candidates declaring fewer are skipped")
+                   help="Recommended min tasks in EACH of the proposer's fix_tasks / regression_tasks "
+                        "(from dev); under-validated candidates are flagged but still evaluated")
     p.add_argument("--parallel", type=int, default=8)
     p.add_argument("--judge-parallel", type=int, default=16)
     p.add_argument("--max-turns", type=int, default=200)

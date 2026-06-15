@@ -31,6 +31,12 @@ earlier `search` set were removed.)
 > be surfaced or promoted, even if common on the full benchmark — so the optimized harness is shaped
 > by dev's failure distribution. A **larger dev set widens the reachable improvements** (at higher
 > eval cost); `test` is the guard that the dev-driven wins generalize.
+>
+> **Dev size scales with eval cost.** LAB scoring is expensive (an LLM judge, ~60 calls/task), so
+> dev is small (24). When scoring is cheap and deterministic (e.g. multiple-choice grading as in
+> HLE), make dev **much larger**. Regardless of size, dev should cover **as many of the benchmark's
+> distinct problem types / failure modes as possible** — problem-space coverage, not raw count, is
+> what bounds how much of the harness can be optimized.
 
 The `test` size is a **free knob**, not a percentage: because we *force* coverage rather than sample
 purely proportionally, size is decoupled from the 5% rule (lower bound ≈ 40 to satisfy the forced

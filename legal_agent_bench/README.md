@@ -63,6 +63,12 @@ The frozen, committed split (`splits/lab_split.json`) is a seeded approximation 
 > harness is therefore shaped by dev's failure distribution; a **larger dev set would expand the
 > reachable improvements** (at proportionally higher eval cost). `test` is the guard that the dev-
 > driven wins generalize.
+>
+> **Dev size scales with eval cost.** LAB is expensive to score (an LLM judge, ~60 calls/task), so
+> dev is kept small (24). When scoring is cheap and deterministic — e.g. multiple-choice grading as
+> in HLE — make dev **much larger**. Whatever the budget, dev should cover **as many of the
+> benchmark's distinct problem types / failure modes as possible**: coverage of the problem space,
+> not raw count, is what determines how much of the harness can be optimized.
 
 The design rationale (the `test` coverage floors, context-size-by-tokens, the >1M-token matter,
 reproducibility) is documented in
