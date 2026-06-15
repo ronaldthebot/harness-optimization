@@ -99,12 +99,12 @@ relevant `work_type`. General per task *type*, never per specific task.
 - **Runtime self-review (revise-after-check).** Write a judge/review prompt and call the model on
 its own draft at runtime: grade the deliverable against a generic legal-review rubric
 (completeness, every issue flagged with section ref, severity, dollar amounts, recommendations,
-  required sections, correct filenames/format), then have it revise. Strong, Harvey-validated lever
-  — distinct from the eval judge; runs inside `run()` before finishing.
+required sections, correct filenames/format), then have it revise. Strong, Harvey-validated lever
+— distinct from the eval judge; runs inside `run()` before finishing.
 - **Generate-and-select (best-of-N + refine).** Have the model produce several candidate
-  solutions/drafts, run each through the runtime review, then keep and **refine the most promising
-  one**. Useful for hard drafting/analysis tasks where a single first attempt is unreliable. (Mind
-  the token/cost budget; a small N is usually enough.)
+solutions/drafts, run each through the runtime review, then keep and **refine the most promising
+one**. Useful for hard drafting/analysis tasks where a single first attempt is unreliable. (Mind
+the token/cost budget; a small N is usually enough.)
 
 Put these in your candidate file (+ any helper/prompt/skill files). Tool execution must be robust:
 always return a string result; never let an exception escape the loop. Remember: these are
@@ -121,21 +121,19 @@ mechanism in the "not-promoted" list is **not yet in the frontier**, compounding
 higher-value than a brand-new idea — several past ones were genuinely additive and were rejected by
 eval *noise*, not because they failed.
 
-**Two classes of mechanism, validated differently — pick the validation that fits:**
+**Make the evidence noise-robust.** This is the only rule — you do NOT need to label your change as
+any "type". Single-trial per-task numbers are unreliable (dev pooled swings ~5pp trial-to-trial;
+~1/3 of tasks occasionally collapse to ~0). So back your claim one of two ways, whichever is cheaper
+and more convincing for *your* change:
 
-- **Environment / IO fixes** (tool-call-arg repair, deliverable placement, loop/stop hooks, retries,
-  format pipelines). Deterministic and *strictly additive*: they fire only on a specific broken state
-  and are a byte-for-byte no-op otherwise. **Validate CAUSALLY, not with a noisy live A/B**: replay
-  the shipped logic over the frontier's existing transcripts/outputs to prove it (i) fires on exactly
-  the broken runs and (ii) is identical on every healthy run (zero false positives), then re-score the
-  recovered output with the real judge *offline* (no model rollout). A clean causal proof beats any
-  small live delta — and these tend to **transfer across models**, because they fix the
-  harness/provider/grader, not the model.
-- **Model-behaviour changes** (system-prompt playbooks, compaction, best-of-N, self-review). These
-  alter *every* run and are model-specific. They **cannot be judged on one trial**: on dev,
-  single-trial pooled swings ~5pp and ~1/3 of tasks are "blowup-prone" (one trial collapses to ~0 on
-  an intermittent crash). Judge them on **pooled-over-criteria across the slice with >=2 trials**
-  (3 is the dev gate), never on a single-trial per-task number.
+- **Replay + offline re-score** — available when your change only acts on a specific broken state and
+is otherwise a no-op (e.g. it repairs a corrupted tool call or relocates a misplaced deliverable).
+Replay the shipped logic over the frontier's existing transcripts/outputs to show it fires on exactly
+the broken runs and is identical on the healthy ones, then re-score the recovered output with the
+real judge — no rollout needed. When it applies this is the cheapest and strongest evidence.
+- **Pooled-over-criteria across the >=5+>=5 slice, with trials** — for any change that affects normal
+runs (a prompt/playbook, compaction, best-of-N). Judge the pooled delta over the slice, never a
+single-trial per-task swing.
 
 **Noise rules.** Your own A/B is usually a tiny slice (often 1–7 tasks); treat its per-task numbers as
 *directional only*. Never claim an improvement from a single-trial single-task swing — the full
@@ -170,8 +168,8 @@ allows — this is the expensive part — but no smaller.
   `transcript.jsonl` under `results/dev/` or `results/search/` — failures and passes. Find the
   dominant failure mode, and check whether a not-promoted validated mechanism should simply be
   compounded. **Do NOT read** `results/test/`** (held-out — leakage).
-2. **Hypothesize.** One falsifiable claim: " raises criterion pass rate because ", and decide which
-  validation class it is (causal vs multi-trial, per "Validation discipline").
+2. **Hypothesize.** One falsifiable claim: " raises criterion pass rate because ", and how you'll
+  show it's real with noise-robust evidence (per "Validation discipline").
 3. **Research** best practices for the mechanism + the legal-work pattern.
 4. **Implement.** Copy the frontier file to `agents/<name>.py` and edit in your one mechanism.
   Smoke-check the import: `uv run python -c "from agents.<name> import Harness; Harness()"`.
