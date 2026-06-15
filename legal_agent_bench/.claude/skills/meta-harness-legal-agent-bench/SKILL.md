@@ -140,6 +140,17 @@ single-trial per-task swing.
 3-trial dev eval is the real gate and a 1-trial-slice "win" usually washes out. Prefer mechanisms
 whose value you can demonstrate **causally** over ones that merely look up on a lucky draw.
 
+**What actually promotes (so you aren't surprised):** the outer loop ignores your numbers and
+independently runs your candidate on the full **dev** set, then promotes only if the cost-adjusted
+pooled rate beats the frontier (subject to the all-pass guardrail). It does NOT see your causal
+proof. So a causal proof means "safe to stack, and it helps *when its failure occurs*" — it does
+**not** guarantee promotion: if the dev draw doesn't happen to contain that failure, the eval shows
+~flat and it won't promote that iteration. Implications: (1) target failure modes frequent enough
+to show up on dev; (2) a rare-but-proven additive fix is still worth keeping — it will surface in the
+next iteration's "not-promoted" list, so **compound it** onto the frontier (it's provably safe), and
+it will promote on a later draw that hits its failure. Optimize the metric the loop measures (dev
+pooled), using your search A/B + causal proof as cheap *predictors* of it.
+
 ## Selecting tasks with the profile stats
 
 `splits/task_profile.json` has per-task stats: `area`, `work_type`, `n_criteria`, `est_tokens`,
