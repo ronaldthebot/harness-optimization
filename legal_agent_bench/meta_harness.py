@@ -220,19 +220,25 @@ def _auth_failed(result) -> bool:
 def _resume_wait(result) -> int | None:
     """Seconds to wait before resuming an interrupted proposer, or None if not resumable.
 
-    Recoverable interruptions are the Claude **session limit** (wait until its reset) and
-    a **timeout** (resume promptly). Anything else (e.g. the proposer cleanly finished
-    without submitting) is not auto-resumed.
+    Recoverable interruptions are the Claude **session limit** (wait until its reset),
+    a **timeout** (resume promptly), and a transient **Anthropic server error** (5xx /
+    overloaded) that kills the turn mid-work — the session is still resumable, so we
+    continue it after a short backoff rather than losing the whole iteration. Anything
+    else (e.g. the proposer cleanly finished without submitting) is not auto-resumed.
     """
     text = f"{getattr(result, 'text', '') or ''} {getattr(result, 'stderr', '') or ''}".lower()
     limited = "session limit" in text
     timed_out = result.exit_code == 124
-    if not (limited or timed_out):
-        return None
+    server_error = any(s in text for s in ("internal server error", "overloaded", "server_error",
+                                           "500 internal", "529"))
     if limited:
         m = re.search(r"resets\s+(\d{1,2}):(\d{2})\s*([ap]m)", text)
         return _seconds_until(int(m[1]), int(m[2]), m[3]) + 120 if m else 1800
-    return 5  # timeout: resume promptly
+    if timed_out:
+        return 5  # timeout: resume promptly
+    if server_error:
+        return 30  # transient Anthropic 5xx mid-turn: brief backoff, then continue the session
+    return None
 
 
 def _run_proposer(prompt: str, iteration: int, cfg: dict, resume: str | None = None):
