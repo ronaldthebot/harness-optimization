@@ -202,6 +202,21 @@ def _seconds_until(hour12: int, minute: int, ampm: str) -> int:
     return int((target - now).total_seconds())
 
 
+class ProposerAuthError(RuntimeError):
+    """The proposer failed because the Claude subscription credentials are invalid.
+
+    Distinct from a session limit (which auto-resume waits out): an expired OAuth
+    token can only be fixed by re-running ``claude`` interactively to re-login, so the
+    loop stops instead of burning the remaining iteration budget on instant 401s.
+    """
+
+
+def _auth_failed(result) -> bool:
+    """True if the proposer died on an authentication failure (expired OAuth token)."""
+    text = f"{getattr(result, 'text', '') or ''} {getattr(result, 'stderr', '') or ''}".lower()
+    return "authenticat" in text or "invalid authentication" in text
+
+
 def _resume_wait(result) -> int | None:
     """Seconds to wait before resuming an interrupted proposer, or None if not resumable.
 
@@ -309,6 +324,11 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
         print("  [meta] LEAKAGE: proposer accessed the held-out test set — discarding this iteration.")
         return []
     if not PENDING.exists():
+        if _auth_failed(result):
+            raise ProposerAuthError(
+                "Claude subscription auth failed (expired OAuth token). "
+                "Re-login by running `claude` once interactively, then relaunch the loop."
+            )
         print("  proposer wrote no pending_eval.json")
         return []
     try:
@@ -473,7 +493,11 @@ def main() -> None:
         else:
             if PENDING.exists():
                 PENDING.unlink()
-            candidates = propose(it, frontier, cfg)
+            try:
+                candidates = propose(it, frontier, cfg)
+            except ProposerAuthError as e:
+                print(f"[meta] STOPPING at iteration {it}: {e}")
+                break
             print(f"[meta] proposed {len(candidates)} candidate(s) in {time.time() - t0:.0f}s")
         for c in candidates:
             name = c.get("name")
