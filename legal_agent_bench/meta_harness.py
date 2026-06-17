@@ -19,7 +19,6 @@ import argparse
 import json
 import os
 import re
-import shutil
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -303,13 +302,13 @@ def _run_proposer(prompt: str, iteration: int, cfg: dict, resume: str | None = N
 
 
 def _finalize_session_dirs(session_dirs: list[str], candidates: list[dict], iteration: int) -> None:
-    """Name the proposer trace to match its candidate, or delete a no-result attempt.
+    """Label proposer traces consistently (without deleting any).
 
-    A productive iteration's last session folder is renamed to
-    ``<timestamp>_iterNN-<harness>`` (NN == the global iteration, which equals ``iteration``
-    here since the loop advances the counter to it on success); earlier failed/resume attempts
-    for the same iteration are removed. A no-result iteration (leakage/auth/empty) deletes all
-    its folders, so only clean ``iterNN-<harness>`` traces remain.
+    The productive iteration's last session folder is renamed to ``<timestamp>_iterNN-<harness>``
+    (NN == the global iteration, which equals ``iteration`` here since the loop advances the
+    counter to it on success). Every other folder (earlier failed/resume attempts, or a
+    no-result iteration from leakage/auth/empty) is labeled ``<timestamp>_noresult`` and KEPT
+    for forensics.
     """
     dirs = [Path(d) for d in session_dirs if d]
     name = candidates[0]["name"] if (candidates and candidates[0].get("name")) else None
@@ -319,7 +318,9 @@ def _finalize_session_dirs(session_dirs: list[str], candidates: list[dict], iter
         keep.rename(keep.parent / f"{ts}_iter{iteration:02d}-{name}")
         dirs = dirs[:-1]
     for d in dirs:
-        shutil.rmtree(d, ignore_errors=True)
+        target = d.parent / f"{d.name.split('_iter')[0]}_noresult"
+        if d != target:
+            d.rename(target)
 
 
 def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
