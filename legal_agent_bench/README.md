@@ -84,9 +84,15 @@ uv run python benchmark.py --subset test --no-sandbox --parallel 4 --group basel
 
 Parallel (joblib), cached by deterministic run-id (interrupted sweeps resume), `tqdm`
 progress. Runs are written to `results/<split>/<group>/<model_short>/<task>/t<trial>/` and a
-summary to `results/<split>/<group>.summary.json` (pooled criterion pass rate, macro criterion
-pass rate, all-pass rate). `model_short` precedes `<task>` so each (harness, model) cell is a
-single subtree — clean for comparing one harness across many models. `results/` is gitignored.
+per-model summary to `results/<split>/<group>/<model_short>.summary.json` (pooled criterion pass
+rate, macro criterion pass rate, all-pass rate). `model_short` precedes `<task>` so each
+(harness, model) cell is a single subtree — clean for comparing one harness across many models,
+and the per-model summary means multiple models under one group don't clobber each other.
+`results/` is gitignored.
+
+`<split>` is `test` or `dev` (the named splits) or **`custom`** — the catch-all for any run
+invoked with `--tasks <ids>` instead of `--subset` (e.g. the proposer's ad-hoc A/B fix/regression
+slices). `results/custom/` is throwaway scratch; only `test` and `dev` hold reportable runs.
 
 **Any HF-router model** can be swapped in with `--model` (e.g. `--model Qwen/Qwen3-235B-A22B-Instruct-2507`
 or `--model deepseek-ai/DeepSeek-V4-Pro:together`). The adapter looks up that model's providers on
