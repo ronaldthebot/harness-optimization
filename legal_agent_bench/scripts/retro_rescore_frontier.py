@@ -1,6 +1,6 @@
 """Recompute the meta-harness frontier under the current blended promotion gate.
 
-Every completed dev eval writes ``results/dev/<group>.summary.json`` with a full
+Every completed dev eval writes ``results/dev/<group>/<model_short>.summary.json`` with a full
 aggregate (pooled rate, all-pass rate, mean tokens). When the promotion gate's weights
 change (e.g. adding the all-pass bonus / lightening the cost penalty), the historical
 frontier was chosen under the *old* weights. This rescatters every completed candidate
@@ -36,7 +36,7 @@ def main() -> None:
     cfg = {"allpass_weight": args.allpass_weight, "cost_lambda": args.cost_lambda}
 
     rows = []
-    for summ_path in sorted(DEV_RESULTS.glob("*.summary.json")):
+    for summ_path in sorted(DEV_RESULTS.glob("*/*.summary.json")):
         s = json.loads(summ_path.read_text())
         agg = s["aggregate"]
         rows.append({

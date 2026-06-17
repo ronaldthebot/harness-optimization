@@ -3,8 +3,8 @@
 Parallelizes task runs (IO-bound: HF router + judge) with joblib, caches by a
 deterministic run-id (so interrupted sweeps resume), and writes a JSON summary.
 
-Writes runs to results/<split>/<group>/<model_short>/<task>/t<trial>/ and a summary
-to results/<split>/<group>.summary.json.
+Writes runs to results/<split>/<group>/<model_short>/<task>/t<trial>/ and a per-model
+summary to results/<split>/<group>/<model_short>.summary.json.
 
 Usage:
     uv run python benchmark.py --subset dev --no-sandbox --parallel 4
@@ -24,6 +24,11 @@ from tqdm import tqdm
 from run_task import DEFAULT_BILL_TO, DEFAULT_JUDGE, DEFAULT_MODEL, RESULTS_DIR, run_one, score_run
 
 SPLIT_PATH = Path(__file__).resolve().parent / "splits" / "lab_split.json"
+
+
+def _model_short(model: str) -> str:
+    """Filesystem-safe short model id used in result paths and summary filenames."""
+    return model.split("/")[-1].replace(".", "-").replace(":", "-")
 
 
 def _load_subset(subset: str | None, tasks_arg: str | None) -> list[str]:
@@ -51,7 +56,7 @@ def _run_unit(
     force: bool,
 ) -> dict:
     """Run+score one (task, trial), reusing a cached scores.json when present."""
-    model_short = model.split("/")[-1].replace(".", "-").replace(":", "-")
+    model_short = _model_short(model)
     # results/{split}/{group}/{model_short}/{task}/t{trial} — model precedes task so a
     # harness's runs for one model live under a single subtree (clean cross-model matrix).
     run_id = f"{subset_dir}/{group}/{model_short}/{task_id}/t{trial}"
@@ -197,9 +202,11 @@ def run_benchmark(
             for r in results
         ],
     }
-    summary_dir = RESULTS_DIR / subset_dir
+    # Per-model summary co-located with the model's run subtree, so multiple models under
+    # the same group no longer clobber a single <group>.summary.json.
+    summary_dir = RESULTS_DIR / subset_dir / group
     summary_dir.mkdir(parents=True, exist_ok=True)
-    out = summary_dir / f"{group}.summary.json"
+    out = summary_dir / f"{_model_short(model)}.summary.json"
     out.write_text(json.dumps(summary, indent=2))
 
     print("\n" + "=" * 64)

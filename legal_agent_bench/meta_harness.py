@@ -468,7 +468,8 @@ def main() -> None:
 
     # Seed the frontier with the baseline on the eval subset. Only run it if it hasn't
     # been computed yet; reuse the cached summary otherwise.
-    baseline_summary = RESULTS_DIR / args.eval_subset / "baseline.summary.json"
+    model_short = args.model.split("/")[-1].replace(".", "-").replace(":", "-")
+    baseline_summary = RESULTS_DIR / args.eval_subset / "baseline" / f"{model_short}.summary.json"
     cached = json.loads(baseline_summary.read_text()) if baseline_summary.exists() else None
     if args.skip_baseline:
         pass
