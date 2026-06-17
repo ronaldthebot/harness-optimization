@@ -19,6 +19,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -294,11 +295,31 @@ def _run_proposer(prompt: str, iteration: int, cfg: dict, resume: str | None = N
         skills=(None if resume else [str(SKILL_DIR)]),  # resumed session already has the skill
         cwd=str(ROOT),
         log_dir=str(LOGS_DIR / "proposer_sessions"),
-        name=f"iter{iteration}{'-resume' if resume else ''}",
+        name=f"iter{iteration:02d}",  # finalized to iterNN-<harness> (or deleted) after the session
         timeout_seconds=cfg["propose_timeout"],
         effort="max",
         resume=resume,
     )
+
+
+def _finalize_session_dirs(session_dirs: list[str], candidates: list[dict], iteration: int) -> None:
+    """Name the proposer trace to match its candidate, or delete a no-result attempt.
+
+    A productive iteration's last session folder is renamed to
+    ``<timestamp>_iterNN-<harness>`` (NN == the global iteration, which equals ``iteration``
+    here since the loop advances the counter to it on success); earlier failed/resume attempts
+    for the same iteration are removed. A no-result iteration (leakage/auth/empty) deletes all
+    its folders, so only clean ``iterNN-<harness>`` traces remain.
+    """
+    dirs = [Path(d) for d in session_dirs if d]
+    name = candidates[0]["name"] if (candidates and candidates[0].get("name")) else None
+    if name:
+        keep = dirs[-1]
+        ts = keep.name.split("_iter")[0]
+        keep.rename(keep.parent / f"{ts}_iter{iteration:02d}-{name}")
+        dirs = dirs[:-1]
+    for d in dirs:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
@@ -350,8 +371,10 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
     )
     os.environ.pop("CLAUDECODE", None)
     saved_key = os.environ.pop("ANTHROPIC_API_KEY", None)  # force subscription auth
+    session_dirs: list[str] = []
     try:
         result = _run_proposer(prompt, iteration, cfg)
+        session_dirs.append(result.log_dir)
         # Auto-resume: if the session was interrupted (Claude session limit / timeout) before
         # submitting, resume it (waiting for the limit reset) rather than losing the iteration.
         attempts = 0
@@ -364,6 +387,7 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
                   f"{result.session_id} in {wait}s (resume {attempts}/{cfg['max_resume']})")
             time.sleep(wait)
             result = _run_proposer(resume_followup, iteration, cfg, resume=result.session_id)
+            session_dirs.append(result.log_dir)
     finally:
         if saved_key:
             os.environ["ANTHROPIC_API_KEY"] = saved_key
@@ -374,20 +398,25 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
     # Leakage audit: reject the iteration if the proposer touched the held-out test set.
     if _touched_test(result):
         print("  [meta] LEAKAGE: proposer accessed the held-out test set — discarding this iteration.")
+        _finalize_session_dirs(session_dirs, [], iteration)
         return []
     if not PENDING.exists():
         if _auth_failed(result):
+            _finalize_session_dirs(session_dirs, [], iteration)
             raise ProposerAuthError(
                 "Claude subscription auth failed (expired OAuth token). "
                 "Re-login by running `claude` once interactively, then relaunch the loop."
             )
         print("  proposer wrote no pending_eval.json")
+        _finalize_session_dirs(session_dirs, [], iteration)
         return []
     try:
-        return json.loads(PENDING.read_text()).get("candidates", [])
+        candidates = json.loads(PENDING.read_text()).get("candidates", [])
     except (json.JSONDecodeError, ValueError):
         print("  pending_eval.json is unparseable (likely truncated when the session died)")
-        return []
+        candidates = []
+    _finalize_session_dirs(session_dirs, candidates, iteration)
+    return candidates
 
 
 def _touched_test(result) -> bool:
