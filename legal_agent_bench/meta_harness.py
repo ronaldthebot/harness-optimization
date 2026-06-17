@@ -43,19 +43,31 @@ BASELINE = "baseline_vanilla"
 PROPOSER_TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "Bash", "Agent", "WebSearch", "WebFetch"]
 
 #: Token budget at which the cost penalty equals one full `cost_lambda`. A harness
-#: averaging this many tokens/run is docked `cost_lambda` from its pooled score.
+#: averaging this many tokens/run is docked `cost_lambda` from its blended score.
 COST_REF_TOKENS = 1_000_000
 
 
 def adjusted_score(agg: dict, cfg: dict) -> float:
-    """Pooled criterion pass rate minus a token-cost penalty.
+    """Blended promotion score: dense pooled rate + an all-pass bonus - a light cost penalty.
 
-    The penalty discourages spending (e.g. best-of-N / heavy self-review) tokens for
-    marginal accuracy: a harness using ``COST_REF_TOKENS`` tokens/run loses
-    ``cfg['cost_lambda']`` from its score.
+    Single objective the frontier gate optimizes:
+
+        score = pooled_criterion_rate + allpass_weight * all_pass_rate - cost_penalty
+
+    - **pooled criterion rate** is the dense, low-variance primary signal.
+    - **all-pass rate** is LAB's headline (whole-task success). It's sparse/noisy on the
+      small dev set, so it enters as a *weighted bonus* (``allpass_weight``, default 0.5)
+      rather than a hard gate — a candidate that reliably finishes more whole tasks is
+      rewarded, not merely guarded against. At ``0.5`` a single all-pass run (~1.4pp at
+      trials=3) moves the score < ``min_delta``, so one lucky run can't promote alone, but
+      a real pooled nudge + an all-pass gain compounds over the bar.
+    - **cost** is a deliberately *small* penalty (``cost_lambda`` per ``COST_REF_TOKENS``)
+      so a much pricier harness isn't promoted for a marginal gain, without letting normal
+      token variation dominate the gate.
     """
+    bonus = cfg["allpass_weight"] * agg["all_pass_rate"]
     penalty = cfg["cost_lambda"] * (agg["mean_total_tokens"] / COST_REF_TOKENS)
-    return agg["pooled_criterion_pass_rate"] - penalty
+    return agg["pooled_criterion_pass_rate"] + bonus - penalty
 
 
 def _load_env() -> None:
@@ -87,33 +99,28 @@ def evaluate_harness(harness: str, *, iteration: int, cfg: dict) -> dict:
 def update_frontier(harness: str, agg: dict, cfg: dict, group: str | None = None) -> dict:
     """Promote ``harness`` to the frontier iff it clears the promotion gate.
 
-    Promotion requires the **cost-adjusted** pooled criterion pass rate to beat the
-    incumbent by at least ``cfg['min_delta']`` (a margin against single-run noise).
-    The first/seed harness (empty frontier) always installs. ``group`` is the
-    results subdir (``results/dev/<group>/``) holding the harness's cached per-task
-    dev scores, recorded so the next proposer compares against them instead of
-    re-running the frontier.
+    Promotion requires the **blended score** (``adjusted_score``: pooled + all-pass bonus
+    - cost) to beat the incumbent by at least ``cfg['min_delta']`` (a margin against
+    single-run noise). The first/seed harness (empty frontier) always installs. ``group``
+    is the results subdir (``results/dev/<group>/``) holding the harness's cached per-task
+    dev scores, recorded so the next proposer compares against them instead of re-running
+    the frontier.
     """
     frontier = json.loads(FRONTIER.read_text()) if FRONTIER.exists() else {}
     seeding = not frontier
     cand = adjusted_score(agg, cfg)
-    # Recompute the incumbent's adjusted score under the CURRENT cfg rather than trusting the
-    # stored value: cost_lambda can differ between runs, and comparing a challenger's fresh
-    # adjusted score to one computed under an old lambda is apples-to-oranges (it let a worse
-    # harness promote at a lambda boundary). Recomputing keeps both sides lambda-consistent.
+    # Recompute the incumbent's blended score under the CURRENT cfg rather than trusting the
+    # stored value: the weights (cost_lambda / allpass_weight) can differ between runs, and
+    # comparing a challenger's fresh score to one computed under old weights is
+    # apples-to-oranges (it let a worse harness promote at a weight boundary). Recomputing
+    # from the incumbent's stored raw components keeps both sides weight-consistent.
     incumbent = -1.0 if seeding else adjusted_score(
         {"pooled_criterion_pass_rate": frontier["best_score"],
+         "all_pass_rate": frontier["best_all_pass_rate"],
          "mean_total_tokens": frontier["best_mean_tokens"]},
         cfg,
     )
-    # Guardrail: pooled criterion is the dense objective, but never promote a candidate
-    # whose (sparse) all-pass rate craters vs the incumbent, even if pooled improves.
-    allpass_ok = agg["all_pass_rate"] >= frontier.get("best_all_pass_rate", -1.0) - cfg["allpass_tolerance"]
-    if not seeding and cand > incumbent + cfg["min_delta"] and not allpass_ok:
-        print(f"  [meta] '{harness}' blocked by all-pass guardrail: all-pass "
-              f"{agg['all_pass_rate']:.1%} < frontier {frontier['best_all_pass_rate']:.1%} "
-              f"- {cfg['allpass_tolerance']:.0%} tolerance.")
-    if seeding or (cand > incumbent + cfg["min_delta"] and allpass_ok):
+    if seeding or cand > incumbent + cfg["min_delta"]:
         frontier = {
             "best_harness": harness,
             "best_group": group,
@@ -409,18 +416,18 @@ def main() -> None:
                    help="Rollouts per task on the eval subset; >1 averages out model noise so a "
                         "lucky single run can't win the frontier")
     p.add_argument("--min-delta", type=float, default=0.01,
-                   help="Min cost-adjusted pooled-criterion improvement (fraction) over the incumbent "
-                        "to promote. 0.01 lets directionally-real, all-pass-corroborated gains compound "
-                        "(0.03 was empirically too strict — it blocked stacked +1.5-1.8pp wins on dev "
-                        "at trials=3)")
-    p.add_argument("--cost-lambda", type=float, default=0.01,
-                   help=f"Token-cost penalty weight: a harness averaging {COST_REF_TOKENS:,} "
-                        "tokens/run is docked this much (pooled fraction) when promoting. 0.01 = "
-                        "~1pp per 1M tokens, so a real accuracy gain isn't killed by moderate added "
-                        "cost (0.02 was too steep); raise it if deployment token cost matters more")
-    p.add_argument("--allpass-tolerance", type=float, default=0.05,
-                   help="Max allowed drop (fraction) in all-pass rate vs the incumbent before a "
-                        "candidate is blocked from promotion, even if pooled criterion improves")
+                   help="Min blended-score improvement (fraction) over the incumbent to promote. "
+                        "0.01 lets directionally-real gains compound while rejecting single-run noise "
+                        "(0.03 was empirically too strict — it blocked stacked +1.5-1.8pp dev wins)")
+    p.add_argument("--allpass-weight", type=float, default=0.5,
+                   help="Weight on the all-pass (whole-task success) rate in the blended promotion "
+                        "score. 0.5 rewards reliably finishing more whole tasks without letting a "
+                        "single noisy all-pass run (~1.4pp at trials=3) promote on its own")
+    p.add_argument("--cost-lambda", type=float, default=0.005,
+                   help=f"Light token-cost penalty: a harness averaging {COST_REF_TOKENS:,} tokens/run "
+                        "loses this from its blended score. 0.005 = ~0.5pp per 1M tokens — small enough "
+                        "that normal token variation doesn't dominate, but a much pricier harness won't "
+                        "promote on a marginal gain")
     p.add_argument("--min-slice", type=int, default=5,
                    help="Recommended min tasks in EACH of the proposer's fix_tasks / regression_tasks "
                         "(from dev); under-validated candidates are flagged but still evaluated")
@@ -454,7 +461,7 @@ def main() -> None:
         "propose_timeout": args.propose_timeout,
         "min_delta": args.min_delta,
         "cost_lambda": args.cost_lambda,
-        "allpass_tolerance": args.allpass_tolerance,
+        "allpass_weight": args.allpass_weight,
         "min_slice": args.min_slice,
         "max_resume": args.max_resume,
     }
