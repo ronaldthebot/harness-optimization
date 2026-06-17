@@ -34,7 +34,7 @@ Prerequisites: `pandoc` (required, for `.docx` read + judge scoring). `podman` i
 runs default to it for full isolation, but `--no-sandbox` host mode is faithful for
 everything except container isolation and is the recommended local default over the
 synthetic benchmark data. On macOS the podman `applehv` VM is fragile under concurrent
-container creation (see `FUTURE_WORK.md`); prefer `--no-sandbox`, low `--parallel`, or a
+container creation (see `ideas.md`); prefer `--no-sandbox`, low `--parallel`, or a
 Linux host for sandboxed sweeps.
 
 ## Run one task
@@ -253,4 +253,4 @@ splits/                 build_profile.py, build_split.py, frozen lab_split.json 
 vendor/harvey-labs/     pinned upstream benchmark (gitignored)
 ```
 
-See `FUTURE_WORK.md` for deferred items (CourtListener MCP, more comparison harnesses, podman-on-macOS).
+See `ideas.md` for the harness backlog and deferred items (CourtListener MCP, more comparison harnesses, podman-on-macOS).
