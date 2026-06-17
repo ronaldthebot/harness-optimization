@@ -9,6 +9,9 @@ results/
 logs/
 jobs/
 
+# Proposer's throwaway analysis/validation scripts (per-iteration scratch)
+proposer-scripts/
+
 # env
 .env
 
