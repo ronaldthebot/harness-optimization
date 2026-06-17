@@ -37,6 +37,7 @@ SKILL_DIR = ROOT / ".claude" / "skills" / "meta-harness-legal-agent-bench"
 FRONTIER = LOGS_DIR / "frontier.json"
 SUMMARY = LOGS_DIR / "evolution_summary.jsonl"
 PENDING = LOGS_DIR / "pending_eval.json"
+LOOP_STATE = LOGS_DIR / "loop_state.json"
 SPLIT_PATH = ROOT / "splits" / "lab_split.json"
 
 BASELINE = "baseline_vanilla"
@@ -75,9 +76,45 @@ def _load_env() -> None:
     load_dotenv(ROOT / ".env", override=False)
 
 
+def _load_loop_state() -> dict | None:
+    """Persisted cross-run loop state: {completed_iterations, model, subset}, or None."""
+    return json.loads(LOOP_STATE.read_text()) if LOOP_STATE.exists() else None
+
+
+def _save_loop_state(completed: int, model: str, subset: str) -> None:
+    """Record the global iteration count so the next launch continues the numbering."""
+    LOOP_STATE.write_text(json.dumps(
+        {"completed_iterations": completed, "model": model, "subset": subset,
+         "updated_at": datetime.now().isoformat()}, indent=2))
+
+
+def _archive_meta_state(subset: str) -> None:
+    """Move frontier/history/state and prior candidate dev runs aside for a clean restart.
+
+    Keeps the cached ``baseline`` dev eval (re-used to re-seed cheaply); archives only the
+    frontier file, evolution log, loop state, any pending candidate, and the ``iterNN-*``
+    candidate result dirs into timestamped ``*-archive-<ts>`` locations.
+    """
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    meta_archive = LOGS_DIR / f"archive-{ts}"
+    meta_archive.mkdir(parents=True, exist_ok=True)
+    for f in (FRONTIER, SUMMARY, PENDING, LOOP_STATE):
+        if f.exists():
+            f.rename(meta_archive / f.name)
+    dev_dir = RESULTS_DIR / subset
+    iter_groups = sorted(d for d in dev_dir.glob("iter*-*") if d.is_dir()) if dev_dir.exists() else []
+    if iter_groups:
+        dev_archive = RESULTS_DIR / f"{subset}-archive-{ts}"
+        dev_archive.mkdir(parents=True, exist_ok=True)
+        for d in iter_groups:
+            d.rename(dev_archive / d.name)
+    print(f"[meta] --restart: archived prior frontier/history to {meta_archive}"
+          + (f" and {len(iter_groups)} candidate dirs to {dev_archive}" if iter_groups else ""))
+
+
 def evaluate_harness(harness: str, *, iteration: int, cfg: dict) -> dict:
     """Benchmark a harness on the eval subset; return its aggregate metrics."""
-    group = f"iter{iteration}-{harness}" if iteration >= 0 else "baseline"
+    group = f"iter{iteration:02d}-{harness}" if iteration >= 0 else "baseline"
     summary = run_benchmark(
         subset=cfg["eval_subset"],
         tasks_arg=None,
@@ -446,6 +483,11 @@ def main() -> None:
                    help="Max times to auto-resume a proposer session interrupted by the Claude "
                         "session limit / timeout before giving up the iteration")
     p.add_argument("--skip-baseline", action="store_true")
+    p.add_argument("--restart", action="store_true",
+                   help="Start a fresh optimization: archive the existing frontier/history/results "
+                        "and re-number iterations from 1. Default (no flag) CONTINUES the prior run "
+                        "on the same model+subset, carrying the frontier and continuing the iteration "
+                        "count.")
     args = p.parse_args()
 
     _load_env()
@@ -467,6 +509,23 @@ def main() -> None:
         "min_slice": args.min_slice,
         "max_resume": args.max_resume,
     }
+
+    # Continuation vs restart: by default continue the prior run on the same model+subset
+    # (carry the frontier, continue the global iteration count). --restart archives the old
+    # state and re-numbers from 1. A mismatched model/subset requires an explicit --restart.
+    state = _load_loop_state()
+    if args.restart:
+        _archive_meta_state(args.eval_subset)
+        state = None
+    elif state and (state["model"] != args.model or state["subset"] != args.eval_subset):
+        raise SystemExit(
+            f"[meta] existing loop_state is for model={state['model']} subset={state['subset']}, "
+            f"but you launched model={args.model} subset={args.eval_subset}. Pass --restart to "
+            f"start a new optimization (archives the old frontier/results), or match the prior run."
+        )
+    offset = state["completed_iterations"] if state else 0
+    if offset:
+        print(f"[meta] continuing from iteration {offset} (use --restart to start over)")
 
     # Seed the frontier with the baseline on the eval subset. Only run it if it hasn't
     # been computed yet; reuse the cached summary otherwise.
@@ -494,9 +553,13 @@ def main() -> None:
     # resume) is consumed as the first iteration's candidate instead of being discarded.
     preseeded = PENDING.exists()
 
-    for it in range(1, args.iterations + 1):
+    # global_iter is the cross-run iteration number (continues from `offset`); it advances
+    # only when a candidate is actually evaluated, so dev dirs stay contiguous iterNN-*.
+    global_iter = offset
+    for _session in range(args.iterations):
         frontier = json.loads(FRONTIER.read_text()) if FRONTIER.exists() else {}
-        print(f"\n[meta] === iteration {it} ===  frontier={frontier.get('best_harness')} @ {frontier.get('best_score', 0):.1%}")
+        next_it = global_iter + 1
+        print(f"\n[meta] === iteration {next_it} ===  frontier={frontier.get('best_harness')} @ {frontier.get('best_score', 0):.1%}")
 
         t0 = time.time()
         if preseeded:
@@ -510,9 +573,9 @@ def main() -> None:
             if PENDING.exists():
                 PENDING.unlink()
             try:
-                candidates = propose(it, frontier, cfg)
+                candidates = propose(next_it, frontier, cfg)
             except ProposerAuthError as e:
-                print(f"[meta] STOPPING at iteration {it}: {e}")
+                print(f"[meta] STOPPING at iteration {next_it}: {e}")
                 break
             print(f"[meta] proposed {len(candidates)} candidate(s) in {time.time() - t0:.0f}s")
         for c in candidates:
@@ -525,10 +588,12 @@ def main() -> None:
                 # dev eval is the real gate) — just flag the weak self-validation.
                 print(f"[meta] NOTE '{name}' under-validated by the proposer "
                       f"(evaluating on dev anyway): {slice_issues}")
-            print(f"[meta] evaluating candidate '{name}': {c.get('hypothesis', '')[:80]}")
-            agg = evaluate_harness(name, iteration=it, cfg=cfg)
-            fr = update_frontier(name, agg, cfg, group=f"iter{it}-{name}")
-            log_iteration(it, c, agg, fr)
+            global_iter += 1
+            print(f"[meta] evaluating candidate '{name}' (iter {global_iter}): {c.get('hypothesis', '')[:80]}")
+            agg = evaluate_harness(name, iteration=global_iter, cfg=cfg)
+            fr = update_frontier(name, agg, cfg, group=f"iter{global_iter:02d}-{name}")
+            log_iteration(global_iter, c, agg, fr)
+            _save_loop_state(global_iter, args.model, args.eval_subset)
             delta = agg["pooled_criterion_pass_rate"] - frontier.get("best_score", 0.0)
             print(
                 f"[meta] '{name}': {agg['pooled_criterion_pass_rate']:.1%} criterion "

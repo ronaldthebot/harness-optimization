@@ -178,8 +178,15 @@ producing the required deliverable(s).
 ## Meta-harness optimization
 
 ```bash
-uv run python meta_harness.py --iterations 5 --eval-subset dev --no-sandbox
+uv run python meta_harness.py --iterations 5 --eval-subset dev --no-sandbox   # continues prior run
+uv run python meta_harness.py --iterations 5 --eval-subset dev --no-sandbox --restart  # fresh start
 ```
+
+By default a relaunch on the same model+subset **continues** the prior run: it keeps the frontier and
+**continues the global iteration count** (persisted in `logs/meta/loop_state.json`), so dev result dirs
+stay a single contiguous `iterNN-<harness>` sequence. `--restart` archives the existing
+frontier/history/candidate results and re-numbers from iteration 1. (A different model/subset requires
+`--restart`, to avoid mixing optimizations.)
 
 A Claude **subscription** proposer (no API key) reads run history + trajectories, researches
 best practices online, and writes one candidate harness per iteration under `agents/<name>.py`.
