@@ -142,8 +142,11 @@ single-trial per-task swing.
 whose value you can demonstrate **causally** over ones that merely look up on a lucky draw.
 
 **What actually promotes (so you aren't surprised):** the outer loop ignores your numbers and
-independently runs your candidate on the full **dev** set, then promotes only if the cost-adjusted
-pooled rate beats the frontier (subject to the all-pass guardrail). It does NOT see your causal
+independently runs your candidate on the full **dev** set, then promotes only if its **blended
+score** beats the frontier by `min_delta` (1%). The blend is
+`pooled_criterion_rate + 0.5*all_pass_rate - 0.005*tokens/1M`: pooled is the dense primary signal,
+all-pass (whole-task success) is a real *bonus* (so reliably finishing more whole tasks helps, not
+just avoiding regressions), and tokens carry only a light penalty. It does NOT see your causal
 proof. So a causal proof means "safe to stack, and it helps *when its failure occurs*" — it does
 **not** guarantee promotion: if the dev draw doesn't happen to contain that failure, the eval shows
 ~flat and it won't promote that iteration. Implications: (1) target failure modes frequent enough

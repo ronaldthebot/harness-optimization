@@ -181,14 +181,27 @@ To make wins **compound**, each candidate **copies the current frontier harness 
 (adds one new mechanism on top), so improvements stack instead of competing. Loop-level safeguards
 keep the search honest:
 
-- **Promotion gate.** Candidates are evaluated on the eval subset with `--trials 3` (averages out
-  model noise) and must beat the incumbent's **cost-adjusted** pooled criterion rate by
-  `--min-delta` (1%; with trials=3 and all-pass corroboration this lets directionally-real gains
-  compound — 3% was empirically too strict and stalled the frontier). The cost term
-  (`--cost-lambda`) docks token-heavy mechanisms so best-of-N / heavy self-review only survive if
-  they genuinely pay off.
-- **All-pass guardrail.** Pooled criterion is the dense objective, but a promotion is blocked if
-  the (sparse) all-pass rate craters more than `--allpass-tolerance` (5%) below the incumbent.
+- **Promotion gate (blended score).** Candidates are evaluated on the eval subset with `--trials 3`
+  (averages out model noise) and must beat the incumbent by `--min-delta` (1%) on a single blended
+  score:
+
+  ```
+  score = pooled_criterion_rate  +  allpass_weight · all_pass_rate  −  cost_lambda · tokens/1M
+  ```
+
+  - **pooled criterion rate** is the dense, low-variance primary signal.
+  - **all-pass rate** (LAB's headline whole-task metric) enters as a weighted *bonus*
+    (`--allpass-weight`, default 0.5) rather than a one-sided guardrail, so a harness that reliably
+    finishes more whole tasks is rewarded. At 0.5 a lone noisy all-pass run (~1.4pp at trials=3)
+    stays under `min_delta`, so one lucky run can't promote alone, but a real pooled nudge + an
+    all-pass gain compounds over the bar.
+  - **cost** is a deliberately small penalty (`--cost-lambda`, default 0.005 ≈ 0.5pp per 1M tokens)
+    so a much pricier harness isn't promoted for a marginal gain, without letting normal token
+    variation dominate the gate.
+
+  The incumbent is rescored under the current weights on every comparison, so changing the weights
+  can't promote a worse harness at a weight boundary. `scripts/retro_rescore_frontier.py` recomputes
+  the frontier across all completed dev evals when the weights change.
 - **Leakage audit.** After each proposer session the loop rejects the iteration if it touched the
   held-out `test` split — either `results/test/` or any test-split task id (caught even when read
   directly under `vendor/`).
