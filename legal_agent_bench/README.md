@@ -100,42 +100,44 @@ the router and fails over between them automatically; pin a preferred one with `
 
 ## Results
 
-### Held-out test baseline — vanilla LAB harness, DeepSeek-V4-Pro:together
+### Held-out test result — DeepSeek-V4-Pro, 100-task `test` split
 
-100-task held-out `test` split, 1 trial, `claude-sonnet-4-6` judge (run `2026-06-12`):
-
-| metric | value |
-|---|---|
-| pooled criterion pass rate | **58.9%** (3,692 / 6,265) |
-| macro criterion pass rate | 61.7% |
-| all-pass rate | **0.0%** (0 / 100) |
-| pooled excl. the 1.58M-token matter | 59.7% |
-| run errors | 1 / 100 (a 400 BadRequest on an over-long request) |
-
-0% all-pass is expected on this hard, extreme-inclusive set (cf. Harvey: even frontier models
-complete <10% end-to-end). The 0%-score cluster is dominated by drafting / multi-deliverable /
-"build-library" tasks that produce no or incomplete deliverables — the failure mode the Tier-1
-harness ideas (completion gate, file-format pipeline) target. The >1M-token matter overflows
-DeepSeek's context (0/82) and is reported separately so it doesn't distort the aggregate.
-
-### Held-out test result — meta-harness-optimized harness vs vanilla
-
-Same 100-task `test` split, same model/judge/1 trial. The optimized harness `deliverable_landing_gate`
-is the 4-mechanism stack the meta-harness loop found on `dev` (never trained or selected on `test`):
-`analysis_coverage_playbook` (coverage/precision methodology for analyze+review) →
-`toolcall_json_repair` (repair provider-corrupted tool-call JSON) →
-`drafting_matter_repair` (lean drafting playbook) →
-`deliverable_landing_gate` (deterministic post-solve gate landing each declared deliverable).
+1 trial, `claude-sonnet-4-6` judge. **Methodology:** transient provider failures (5xx / 429 /
+stream drops) were re-run, so every remaining 0-score is a genuine model/harness failure, not infra.
+Harnesses were found purely on `dev` and never selected on `test`.
 
 | harness | pooled criterion | all-pass |
 |---|---|---|
-| baseline_vanilla | 58.9% | 0.0% (0/100) |
-| **deliverable_landing_gate** | **76.2%** | **2.0% (2/100)** |
-| delta | **+17.2pp** | 0 → first all-passes |
+| baseline_vanilla | 63.4% | 0.0% |
+| deliverable_landing_gate | 76.9% | 2.0% |
+| **matter_audit_allwork** (frontier) | **80.1%** | **5.0%** |
 
-The +16pp dev gain (63.1% → 79.2%) **generalizes** to the unseen test split (+17.2pp; matched-task
-+17.1pp), with no task-specific hints in the harness — evidence the meta-harness search found a
-genuinely transferable harness rather than overfitting the optimization set.
+The dev frontier (`matter_audit_allwork`, 83.3% dev pooled / 4.2% all-pass) **generalizes** to the
+unseen test split: **+16.7pp pooled over vanilla (63.4% → 80.1%)** and **0% → 5% all-pass**, with no
+task-specific hints in the harness — evidence of a transferable harness, not overfitting. The frontier
+is a stack of compounding mechanisms (full catalog in `HARNESSES.md`).
+
+0% all-pass for vanilla is expected on this hard, extreme-inclusive set (cf. Harvey: even frontier
+models complete <10% end-to-end). The harness addresses two distinct failure axes: (1) **delivery
+crashes** — the deliverable never lands in the graded `output/`; (2) **tool-call JSON corruption** —
+the provider truncates a tool call and vanilla crashes (the baseline hard-fails 5 tasks outright that
+the harness completes via `toolcall_json_repair`).
+
+### Cross-model transfer
+
+The V4-Pro-optimized `deliverable_landing_gate`, run **untouched** on other models (same fair basis):
+
+| model | baseline | + harness | Δ |
+|---|---|---|---|
+| DeepSeek V4 Pro (tuned on) | 63.4% | 76.9% | **+13.5pp** |
+| DeepSeek V4 Flash (same family) | 64.6% | 79.0% | **+14.4pp** |
+| Nemotron-3 Ultra 550B (diff family) | 63.8% | 64.2% | **+0.4pp** (flat) |
+
+Same-family transfer is near-complete; cross-family is flat — but the flat Nemotron net hides a
+decomposition: the harness's **robustness** (`toolcall_json_repair`) recovers Nemotron's tool-call
+crashes (≈10 baseline crashes → ≈1), while the V4-tuned **prompt playbooks hurt its capability** on
+tasks it can complete (~−10pp), and the two roughly cancel. **Robustness mechanisms transfer; prompt
+playbooks are model-specific.**
 
 ### Cross-trial variance (10 dev tasks × 3 trials, temperature 0)
 
@@ -225,8 +227,8 @@ The judge keeps using the Anthropic key (restored after each proposer call).
 
 ### Optimization result (DeepSeek-V4-Pro, `dev` subset, trials=3)
 
-The loop climbed the `dev` frontier by stacking four general, anti-overfit mechanisms (each copied
-onto the previous winner):
+The loop climbed the `dev` frontier by stacking general, anti-overfit mechanisms (each copied onto
+the previous winner; promotion later became a blended pooled + all-pass − cost score):
 
 | frontier step | mechanism added | dev pooled | all-pass |
 |---|---|---|---|
@@ -234,19 +236,21 @@ onto the previous winner):
 | analysis_coverage_playbook | coverage/precision methodology for analyze+review | 69.0% | 0.0% |
 | toolcall_json_repair | repair provider-corrupted tool-call JSON | 70.8% | 2.8% |
 | drafting_matter_repair | lean drafting playbook for `draft` tasks | 72.8% | 1.4% |
-| **deliverable_landing_gate** | deterministic post-solve deliverable-landing gate | **79.2%** | 1.4% |
+| deliverable_landing_gate | deterministic post-solve deliverable-landing gate | 79.2% | 1.4% |
+| matter_fidelity_finish_guard | + finish-hook + runtime matter-fidelity self-check | 80.6% | 0.0% |
+| markup_loop_guard | + markup/redline playbook + repetition loop-guard | 82.7% | 2.8% |
+| **matter_audit_allwork** | reliable matter audit (best-of-N) on draft+analyze+review | **83.3%** | **4.2%** |
 
-Rejected explorations (kept for provenance): `output_completion_gate` (−1.2), `self_review_revise`
-(real but cost-negative), `issue_spotting_playbook` (the heavy version, later distilled into the
-lean winner), `delivery_assurance_gate` / `loop_circuit_breaker` (good near-misses), and
-`landing_gate_loop_breaker` (the circuit-breaker *hurt* once stacked on the landing gate).
+The biggest emergent win — **matter fidelity** (catching long-context wrong-matter/distractor drafts)
+— was *not* in the seeded idea list; the search found it. The full candidate catalog, including
+rejected and noise-rejected near-misses, is in `HARNESSES.md`.
 
 ### Held-out test generalization
 
-The optimized `deliverable_landing_gate` (found purely on `dev`) was then run **once** on the
-unseen 100-task `test` split — see the [Held-out test result](#held-out-test-result--meta-harness-optimized-harness-vs-vanilla)
-above: **76.2% vs vanilla 58.9% pooled (+17.2pp)**, all-pass 0 → 2.0%. The +16pp dev gain transfers
-to held-out tasks, evidence the search found a transferable harness rather than overfitting.
+The dev frontier (found purely on `dev`) was run on the unseen 100-task `test` split — see the
+[Held-out test result](#held-out-test-result--deepseek-v4-pro-100-task-test-split) above:
+**`matter_audit_allwork` 80.1% vs vanilla 63.4% pooled (+16.7pp)**, all-pass 0% → 5.0%. The dev gain
+transfers to held-out tasks, evidence the search found a transferable harness rather than overfitting.
 
 ## Layout
 

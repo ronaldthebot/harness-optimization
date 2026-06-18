@@ -26,9 +26,13 @@ The frontier climbed by stacking these mechanisms (each copied onto the previous
 | 6 | markup_loop_guard | consolidate markup playbook + repetition loop-guard onto the stalled frontier | mixed | 82.7% | 2.8% |
 | 7 | **matter_audit_allwork** | **matter audit (reliable best-of-N vote) extended from draft-only to analyze/review** | code | **83.3%** | **4.2%** |
 
-**Net: +20.2pp pooled over vanilla (63.1% -> 83.3%), all-pass 0% -> 4.2%.** Pooled isn't strictly
-monotonic across the lineage (step 4) because the gate optimizes the blended/cost-adjusted score,
-not raw pooled.
+**Net: +20.2pp pooled over vanilla (63.1% -> 83.3%), all-pass 0% -> 4.2% on dev.** Pooled isn't
+strictly monotonic across the lineage (step 4) because the gate optimizes the blended/cost-adjusted
+score, not raw pooled.
+
+**Held-out test (100 tasks, fair basis — transient provider failures re-run):** the frontier
+generalizes — vanilla **63.4% -> 80.1%** pooled (**+16.7pp**), all-pass **0% -> 5.0%**. (`deliverable_landing_gate`
+midway: 76.9% / 2.0%.) See the README for the cross-model transfer table.
 
 > `toolcall_json_repair` (repair provider-corrupted tool-call JSON) was **manually promoted** during
 > an early run and its crash-robustness folded into the frontier file lineage, so it isn't a separate
