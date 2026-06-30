@@ -14,6 +14,10 @@ The paper is [Meta-Harness: End-to-End Optimization of Model Harnesses](https://
   - [`reference_examples/text_classification/`](reference_examples/text_classification/README.md): memory-system search for text classification.
   - [`reference_examples/terminal_bench_2/`](reference_examples/terminal_bench_2/README.md): scaffold evolution for Terminal-Bench 2.0.
 - The optimized Terminal-Bench 2 harness from the paper lives in the separate artifact repo: [stanford-iris-lab/meta-harness-tbench2-artifact](https://github.com/stanford-iris-lab/meta-harness-tbench2-artifact).
+- Shared infrastructure helpers live under `shared/`. Today this includes `shared/hf_router/`, a
+  reusable Hugging Face Inference Providers transport layer for streaming Chat Completions, provider
+  discovery/failover, retry classification, billing headers, and provider probing. Benchmark-specific
+  harness logic should stay in each benchmark directory.
 
 ## Quick Start
 

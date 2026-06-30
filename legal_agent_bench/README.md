@@ -11,9 +11,9 @@ open model in LAB's vanilla harness, compare it against a more sophisticated har
 - **Metrics:** criterion pass rate (dense, the optimization target) + all-pass rate (headline).
 - **Proposer (meta-harness):** Claude via the CLI subscription (no API key).
 
-LAB itself is vendored (pinned) under `vendor/harvey-labs/`; we add an HF adapter, host +
-podman execution, a frozen approximate split, a caching judge, a sweep runner, a Goose
-comparison, and the meta-harness optimization loop.
+LAB itself is vendored (pinned) under `vendor/harvey-labs/`; we add a thin LAB adapter over the
+repo-root shared HF router transport helpers, host + podman execution, a frozen approximate split,
+a caching judge, sweep runners, external-harness comparisons, and the meta-harness optimization loop.
 
 ## Setup
 
@@ -27,6 +27,8 @@ Put credentials in `../.env` (repo root) or `./.env`:
 ```
 HF_TOKEN=...            # fine-grained, "Make calls to Inference Providers"
 # HF_BILL_TO=...        # optional: bill an org; unset = bill your own account
+# HF_PROVIDERS=...      # optional: comma-separated provider failover order
+# HF_ROUTER_CONTEXT_LIMIT=1000000  # optional: external-harness model metadata
 ANTHROPIC_API_KEY=...   # judge only
 ```
 
@@ -97,6 +99,20 @@ slices). `results/custom/` is throwaway scratch; only `test` and `dev` hold repo
 **Any HF-router model** can be swapped in with `--model` (e.g. `--model Qwen/Qwen3-235B-A22B-Instruct-2507`
 or `--model deepseek-ai/DeepSeek-V4-Pro:together`). The adapter looks up that model's providers on
 the router and fails over between them automatically; pin a preferred one with `model:provider`.
+The generic HF-router plumbing lives in `../shared/hf_router/`: streaming Chat Completions, provider
+discovery/failover, transient retry classification, billing headers, and provider probing. LAB-specific
+agent behavior stays here; future benchmarks should import `shared/hf_router` and implement their own
+benchmark-specific adapter/wrapper.
+
+Provider probing is shared but still available through the LAB compatibility wrapper:
+
+```bash
+uv run python scripts/test_providers.py \
+  --model deepseek-ai/DeepSeek-V4-Pro \
+  --trials 3 \
+  --input-ktokens 60 \
+  --out scripts/provider_ranking.json
+```
 
 ## Results
 
@@ -160,17 +176,34 @@ playbooks are model-specific.**
   should clear roughly **>3–5pp** to be confidently real, and watch for single-task flips driving
   the delta.
 
-## Comparison harness (Goose)
+## Fair External Harness Comparisons
 
 ```bash
-uv run python benchmark_goose.py --subset dev --parallel 3
+uv run python benchmark_external.py --external-harness goose --subset dev --parallel 3
+uv run python benchmark_external.py --external-harness pi --subset dev --parallel 3
+uv run python benchmark_external.py --external-harness mini_swe_agent --subset dev --parallel 3
 ```
 
-Drives the **Goose** CLI with the same model (`DeepSeek-V4-Pro:together` via the HF router,
-billed to the org through `OPENAI_CUSTOM_HEADERS=X-HF-Bill-To=...`), the same closed
-workspace + task prompt, and the **same LAB document parser**, then scores with the identical
-LAB judge — so only the scaffolding differs. Requires the Goose CLI on PATH
+External harnesses receive a shared vanilla LAB contract via `external_harness_contract.py`: the same
+`documents/` and `output/` workspace shape, exact deliverable filenames, vanilla LAB skill manuals and
+skill scripts, task instructions, HF-router endpoint/provider/billing setup, and transient transport
+retry policy. They **do not** receive any meta-harness-discovered mechanisms: no tool-call JSON repair,
+deliverable landing/reassembly gates, matter audits, loop breakers, finish guards, or work-type prompt
+playbooks. Those remain measured as part of the optimized LAB harness only.
+
+External harness model calls are routed through a local OpenAI-compatible HF proxy that forwards
+requests unchanged and records usage in each run directory (`hf_router_usage.jsonl`). Future external
+runs therefore write `input_tokens`, `output_tokens`, `total_tokens`, and `usage_records` into
+`metrics.json`. Older external runs created before the proxy was added may not have token counts.
+
+`benchmark_external.py` runs Goose, Pi, or mini-swe-agent with the same cache/summary layout:
+`results/<split>/<group>/<model_short>/<task>/t0/` plus
+`results/<split>/<group>/<model_short>.summary.json`.
+
+Goose requires the Goose CLI on PATH
 (`curl -fsSL https://github.com/block/goose/releases/download/stable/download_cli.sh | CONFIGURE=false bash`).
+Pi uses `pi` by default (override with `PI_BIN`). mini-swe-agent uses `mini` by default (override with
+`MINI_SWE_BIN`).
 
 Illustrative result on an earlier 10-task subset (superseded by the current split):
 **vanilla LAB 72.7% pooled criterion / 10% all-pass vs Goose 46.9% / 0%**. The domain-specific
@@ -255,19 +288,21 @@ transfers to held-out tasks, evidence the search found a transferable harness ra
 ## Layout
 
 ```
-adapters/hf_chat.py     HF router Chat-Completions adapter (streaming + retry, X-HF-Bill-To)
-caching_judge.py        LAB judge with Anthropic prompt caching (cuts judge cost ~5-8x)
-host_sandbox.py         --no-sandbox host execution (LAB Sandbox subclass)
-podman_sandbox.py       podman sandbox that never auto-starts the VM (concurrency-safe)
-harness_api.py          candidate-harness interface (BaseHarness)
-harness_loop.py         reusable agent loop (compaction + custom-tool hooks) for candidates
-agents/                 baseline_vanilla + meta-harness candidates + goose_harness
-run_task.py             single task: run + score
-benchmark.py            parallel sweep over a split subset (vanilla/candidate harnesses)
-benchmark_goose.py      parallel sweep driving the Goose CLI
-meta_harness.py         optimization loop (subscription proposer -> candidate -> eval -> frontier)
-splits/                 build_profile.py, build_split.py, frozen lab_split.json + README
-vendor/harvey-labs/     pinned upstream benchmark (gitignored)
+../shared/hf_router/       reusable HF router transport helpers (no optimized LAB mechanisms)
+adapters/hf_chat.py        thin LAB ModelAdapter over shared HF router transport
+caching_judge.py           LAB judge with Anthropic prompt caching (cuts judge cost ~5-8x)
+external_harness_contract.py  shared vanilla LAB contract for Goose/Pi/mini-swe-agent
+host_sandbox.py            --no-sandbox host execution (LAB Sandbox subclass)
+podman_sandbox.py          podman sandbox that never auto-starts the VM (concurrency-safe)
+harness_api.py             candidate-harness interface (BaseHarness)
+harness_loop.py            reusable agent loop (compaction + custom-tool hooks) for candidates
+agents/                    baseline_vanilla + meta-harness candidates + external harness runners
+run_task.py                single task: run + score
+benchmark.py               parallel sweep over a split subset (vanilla/candidate harnesses)
+benchmark_external.py      parallel sweep over Goose/Pi/mini-swe-agent
+meta_harness.py            optimization loop (subscription proposer -> candidate -> eval -> frontier)
+splits/                    build_profile.py, build_split.py, frozen lab_split.json + README
+vendor/harvey-labs/        pinned upstream benchmark (gitignored)
 ```
 
 See `ideas.md` for the harness backlog and deferred items (CourtListener MCP, more comparison harnesses, podman-on-macOS).

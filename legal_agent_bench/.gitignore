@@ -12,6 +12,9 @@ jobs/
 # Proposer's throwaway analysis/validation scripts (per-iteration scratch)
 proposer-scripts/
 
+# Local external harness CLI installs for smoke tests
+.external_tools/
+
 # env
 .env
 
