@@ -558,6 +558,83 @@ def build_summary_numbers(climb: dict, transfer: dict) -> dict:
     }
 
 
+def build_external_harnesses() -> dict:
+    """Held-out test comparison against general-purpose external agent harnesses.
+
+    These values are curated from HARNESSES.md. The external harnesses used the same
+    vanilla LAB contract (same tasks, documents, deliverable filenames, file-format
+    skills, model, and judge), but none of the meta-harness-discovered mechanisms.
+    """
+    rows = [
+        {
+            "harness": "Optimized LAB",
+            "short": "Optimized LAB",
+            "pooled": 0.801,
+            "macro": 0.802,
+            "all_pass": 0.05,
+            "mean_tokens_m": 2.19,
+            "timeout_runs": None,
+            "expected_file_type": None,
+            "note": "final meta-harness frontier (matter_audit_allwork)",
+            "kind": "optimized",
+        },
+        {
+            "harness": "Vanilla LAB",
+            "short": "Vanilla LAB",
+            "pooled": 0.634,
+            "macro": 0.65,
+            "all_pass": 0.0,
+            "mean_tokens_m": 1.76,
+            "timeout_runs": None,
+            "expected_file_type": None,
+            "note": "stock LAB loop/tools/skills",
+            "kind": "lab",
+        },
+        {
+            "harness": "Pi",
+            "short": "Pi",
+            "pooled": 0.454,
+            "macro": 0.455,
+            "all_pass": 0.0,
+            "mean_tokens_m": None,
+            "timeout_runs": 25,
+            "expected_file_type": 75,
+            "note": "strongest general harness, but 18.0pp below vanilla LAB",
+            "kind": "external",
+        },
+        {
+            "harness": "Goose",
+            "short": "Goose",
+            "pooled": 0.232,
+            "macro": 0.226,
+            "all_pass": 0.0,
+            "mean_tokens_m": None,
+            "timeout_runs": 73,
+            "expected_file_type": 26,
+            "note": "frequent timeout and delivery failures",
+            "kind": "external",
+        },
+        {
+            "harness": "mini-swe-agent",
+            "short": "mini-swe",
+            "pooled": 0.035,
+            "macro": 0.031,
+            "all_pass": 0.0,
+            "mean_tokens_m": 2.47,
+            "timeout_runs": 13,
+            "expected_file_type": 7,
+            "note": "bash-only SWE scaffold is a poor LAB fit",
+            "kind": "external",
+        },
+    ]
+    vanilla = next(r for r in rows if r["harness"] == "Vanilla LAB")
+    frontier = next(r for r in rows if r["harness"] == "Optimized LAB")
+    for row in rows:
+        row["delta_vs_vanilla_pp"] = round(100 * (row["pooled"] - vanilla["pooled"]), 1)
+        row["delta_vs_frontier_pp"] = round(100 * (row["pooled"] - frontier["pooled"]), 1)
+    return {"n_test": 100, "rows": rows}
+
+
 def main() -> None:
     default_out = ROOT.parent / "harness-optimization" / "app" / "src" / "content" / "assets" / "data"
     parser = argparse.ArgumentParser(description="Export LAB run data for the blog post visualizations")
@@ -575,6 +652,7 @@ def main() -> None:
         "lab_rescue_heatmap.json": build_rescue_heatmap(),
         "lab_split_composition.json": build_split_composition(),
         "lab_baseline_tasks.json": build_baseline_tasks(),
+        "lab_external_harnesses.json": build_external_harnesses(),
         "lab_trial_variance.json": build_trial_variance(),
         "lab_summary_numbers.json": build_summary_numbers(climb, transfer),
     }
