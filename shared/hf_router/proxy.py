@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import socket
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -90,6 +91,17 @@ class UsageProxyHandler(BaseHTTPRequestHandler):
                 self._forward_stream(method, target_url, headers, request_body, model)
             else:
                 self._forward_buffered(method, target_url, headers, request_body, model)
+        except (BrokenPipeError, ConnectionResetError, socket.timeout) as exc:
+            self.server.log_usage(
+                {
+                    "path": self.path,
+                    "method": method,
+                    "model": model,
+                    "stream": stream,
+                    "client_disconnected": True,
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+            )
         except Exception as exc:  # noqa: BLE001 -- proxy errors must be visible to callers
             self.server.log_usage(
                 {
