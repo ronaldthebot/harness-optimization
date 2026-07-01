@@ -72,12 +72,9 @@ If this repository is useful for your research, please cite the paper:
 To cite the Legal Agent Benchmark harness-optimization experiment or the blog post:
 
 ```bibtex
-@misc{niklaus2026evolveharness,
-      title={Don't Train the Model, Evolve the Harness},
-      author={Joel Niklaus},
-      year={2026},
-      month={jun},
-      howpublished={Hugging Face Spaces},
-      url={https://huggingface.co/spaces/joelniklaus/harness-optimization},
+@misc{niklaus2026_don_t_train_the_model_evolve_the_harness,
+  title={Don't Train the Model, Evolve the Harness},
+  author={Joel Niklaus},
+  year={2026},
 }
 ```
