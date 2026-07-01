@@ -38,6 +38,43 @@ midway: 76.9% / 2.0%.) See the README for the cross-model transfer table.
 > an early run and its crash-robustness folded into the frontier file lineage, so it isn't a separate
 > numbered step above.
 
+## External baseline harness comparison (held-out `test`, DeepSeek-V4-Pro)
+
+After optimizing the LAB-native harness, we compared against three general-purpose open-source
+agent harnesses under a shared **vanilla LAB contract**: the same held-out tasks, same source
+documents, same exact deliverable filenames, same LAB file-format skill manuals/scripts, same HF
+router model, and the same Sonnet 4.6 judge. The external harnesses did **not** receive any
+meta-harness-discovered mechanisms (no JSON repair, no deliverable landing gates, no matter audit,
+no loop breakers, no work-type playbooks).
+
+| harness | pooled | macro | all-pass | mean tokens | timeout runs | expected file type produced | notes |
+|---|---:|---:|---:|---:|---:|---:|---|
+| **matter_audit_allwork** (optimized LAB) | **80.1%** | **80.2%** | **5.0%** | 2.19M | n/a | n/a | final meta-harness frontier |
+| baseline_vanilla (stock LAB) | 63.4% | 65.0% | 0.0% | 1.76M | n/a | n/a | stock LAB loop/tools/skills |
+| Pi | 45.4% | 45.5% | 0.0% | n/a | 25/100 | 75/100 | best general harness, but far below vanilla LAB |
+| Goose | 23.2% | 22.6% | 0.0% | n/a | 73/100 | 26/100 | frequent timeout/delivery failures |
+| mini-swe-agent | 3.5% | 3.1% | 0.0% | 2.47M | 13/100 | 7/100 | bash-only SWE scaffold is a poor LAB fit |
+
+Interpretation:
+
+- **General software-agent scaffolds do not replace a domain harness.** Even with the same LAB
+  workspace contract and skill manuals, all three external harnesses underperform the stock LAB
+  harness. Pi is the strongest external baseline but is still **18.0pp pooled below vanilla** and
+  **34.6pp below the optimized frontier**.
+- **Delivery dominates the gap.** Pi produced an expected deliverable file type on 75/100 tasks
+  and scored 56.8% on those, but only 11.6% on the 25 tasks where it did not. Goose and
+  mini-swe-agent produced expected file types far less often (26/100 and 7/100 respectively).
+- **Timeouts are fair harness outcomes, not infra exclusions.** The sweeps kept timeout failures
+  scoreable and cached. Timeouts were common for Goose (73/100) and Pi (25/100), and less common
+  but still damaging for mini-swe-agent (13/100).
+- **Token accounting is uneven for old external runs.** Pi and Goose were launched before the
+  local HF-router usage proxy was added, so their token counts are unavailable. The proxy was active
+  for mini-swe-agent, giving a mean of 2.47M tokens/run. Future external-harness runs will record
+  usage in `hf_router_usage.jsonl` and summarize it into `metrics.json`.
+- **The smoke tasks were not representative.** Pi looked excellent on two bring-up examples
+  (86.7% and 87.5%), but fell to 45.4% over the full held-out set. Report full-split numbers, not
+  smoke-task impressions.
+
 ## Full candidate catalog (all runs, ranked by blended score)
 
 | blended | dev pooled | all-pass | tokens | type | status | harness | mechanism |
