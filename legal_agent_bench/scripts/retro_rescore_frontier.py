@@ -1,6 +1,6 @@
 """Recompute the meta-harness frontier under the current blended promotion gate.
 
-Every completed dev eval writes ``results/dev/<group>/<model_short>.summary.json`` with a full
+Every completed dev eval writes ``output/results/dev/<group>/<model_short>.summary.json`` with a full
 aggregate (pooled rate, all-pass rate, mean tokens). When the promotion gate's weights
 change (e.g. adding the all-pass bonus / lightening the cost penalty), the historical
 frontier was chosen under the *old* weights. This rescatters every completed candidate
@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT))  # make the top-level meta_harness module importab
 
 import meta_harness as mh  # noqa: E402  (path set above)
 
-DEV_RESULTS = ROOT / "results" / "dev"
+DEV_RESULTS = ROOT / "output" / "results" / "dev"
 
 
 def main() -> None:

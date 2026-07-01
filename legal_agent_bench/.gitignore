@@ -4,9 +4,13 @@ vendor/
 # uv / venv
 .venv/
 
-# Run outputs and search state
-results/
-logs/
+# Run outputs (results + meta-loop logs + proposer sessions) live under output/,
+# which is synced to the HF bucket joelniklaus/LAB-results (the source of truth).
+output/
+
+# Archived run outputs and search state
+results-old/
+logs-old/
 jobs/
 
 # Proposer's throwaway analysis/validation scripts (per-iteration scratch)

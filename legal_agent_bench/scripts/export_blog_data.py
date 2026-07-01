@@ -30,8 +30,8 @@ logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger("export_blog_data")
 
 ROOT = Path(__file__).resolve().parent.parent  # legal_agent_bench/
-RESULTS = ROOT / "results"
-META = ROOT / "logs" / "meta"
+RESULTS = ROOT / "output" / "results"
+META = ROOT / "output" / "logs" / "meta"
 SPLITS = ROOT / "splits"
 DEV_MODEL = "DeepSeek-V4-Pro-together"  # the model the loop optimized against
 

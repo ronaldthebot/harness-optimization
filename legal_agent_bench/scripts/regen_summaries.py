@@ -1,6 +1,6 @@
 """Regenerate per-model benchmark summaries from cached per-run scores.
 
-Rebuilds ``results/<split>/<group>/<model_short>.summary.json`` for every
+Rebuilds ``output/results/<split>/<group>/<model_short>.summary.json`` for every
 (split, group, model) that has cached ``scores.json`` runs, by re-aggregating with
 ``benchmark._aggregate`` (identical to a live run's summary). Use after the summary
 path moved from the clobber-prone ``<group>.summary.json`` to a per-model file, or to
@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT))
 
 import benchmark as bench  # noqa: E402  (path set above)
 
-RESULTS = ROOT / "results"
+RESULTS = ROOT / "output" / "results"
 JUDGE = "claude-sonnet-4-6"  # the judge used across all runs
 SPLITS = {"test", "dev", "custom"}  # current model_short layout; skip archived/old-layout dirs
 

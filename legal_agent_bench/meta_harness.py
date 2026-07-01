@@ -32,7 +32,9 @@ from run_task import DEFAULT_BILL_TO, DEFAULT_JUDGE, DEFAULT_MODEL, RESULTS_DIR
 
 ROOT = Path(__file__).resolve().parent
 AGENTS_DIR = ROOT / "agents"
-LOGS_DIR = ROOT / "logs" / "meta"
+# Meta-loop state and proposer session logs live under the shared ``output/`` root
+# (synced to the HF bucket joelniklaus/LAB-results).
+LOGS_DIR = ROOT / "output" / "logs" / "meta"
 SKILL_DIR = ROOT / ".claude" / "skills" / "meta-harness-legal-agent-bench"
 FRONTIER = LOGS_DIR / "frontier.json"
 SUMMARY = LOGS_DIR / "evolution_summary.jsonl"
@@ -139,7 +141,7 @@ def update_frontier(harness: str, agg: dict, cfg: dict, group: str | None = None
     Promotion requires the **blended score** (``adjusted_score``: pooled + all-pass bonus
     - cost) to beat the incumbent by at least ``cfg['min_delta']`` (a margin against
     single-run noise). The first/seed harness (empty frontier) always installs. ``group``
-    is the results subdir (``results/dev/<group>/``) holding the harness's cached per-task
+    is the results subdir (``output/results/dev/<group>/``) holding the harness's cached per-task
     dev scores, recorded so the next proposer compares against them instead of re-running
     the frontier.
     """
@@ -332,7 +334,9 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
     """
     best = frontier.get("best_harness") or BASELINE
     best_group = frontier.get("best_group")
-    cached_frontier = f"results/dev/{best_group}/" if best_group else "results/dev/ (the frontier's last gate run)"
+    cached_frontier = (
+        f"output/results/dev/{best_group}/" if best_group else "output/results/dev/ (the frontier's last gate run)"
+    )
     prompt = (
         f"Run iteration {iteration} of the LAB meta-harness loop.\n"
         f"Model under eval: {cfg['model']} (fixed).\n"
@@ -346,8 +350,8 @@ def propose(iteration: int, frontier: dict, cfg: dict) -> list[dict]:
         f"Run history and trajectories:\n"
         f"- frontier: {FRONTIER}\n"
         f"- evolution summary: {SUMMARY}\n"
-        f"- past runs (transcripts/scores): results/dev, results/custom "
-        f"(NEVER results/test — held-out, leakage)\n"
+        f"- past runs (transcripts/scores): output/results/dev, output/results/custom "
+        f"(NEVER output/results/test — held-out, leakage)\n"
         f"- per-task stats for selecting eval tasks: {ROOT / 'splits' / 'task_profile.json'}\n"
         f"- existing candidate harnesses: {AGENTS_DIR}\n"
         f"- put any throwaway analysis/validation scripts in proposer-scripts/ (gitignored), "
@@ -424,14 +428,14 @@ def _touched_test(result) -> bool:
     """True if any proposer tool call read/ran against the held-out test split.
 
     Robust (no filesystem mutation): scans logged tool-call inputs and file reads for
-    (a) the results/test dir or a `test` subset selection, and (b) any held-out
+    (a) the output/results/test dir or a `test` subset selection, and (b) any held-out
     test-split *task id* — which catches reading a test task's files directly under
     vendor/ or selecting it with --tasks, not just the results dir. The substantive
     protection is that the loop never uses test for any decision (frontier is
     dev-based) and the harness must stay general; this flags an accidental peek so we
     can drop the iteration.
     """
-    needles = ["results/test/", "results\\test\\", "--subset test", "subset=test"]
+    needles = ["results/test/", "results\\test\\", "--subset test", "subset=test"]  # matches output/results/test/ too
     if SPLIT_PATH.exists():
         needles += json.loads(SPLIT_PATH.read_text())["test"]
     blobs = [json.dumps(getattr(tc, "input", {}), default=str) for tc in result.tool_calls]

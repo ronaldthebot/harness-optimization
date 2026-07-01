@@ -30,7 +30,10 @@ from harness_api import load_harness
 from host_sandbox import HostSandbox
 
 LAB_BENCH_ROOT = Path(__file__).resolve().parent
-RESULTS_DIR = LAB_BENCH_ROOT / "results"
+# All run artifacts live under a single ``output/`` root so it can be mounted to
+# (and streamed live into) the HF bucket ``joelniklaus/LAB-results``.
+OUTPUT_DIR = LAB_BENCH_ROOT / "output"
+RESULTS_DIR = OUTPUT_DIR / "results"
 
 # Pin the Together provider: in stream-stability tests it was the fastest and
 # never dropped (5/5 at 60k+200k input), whereas the auto ":fastest" router

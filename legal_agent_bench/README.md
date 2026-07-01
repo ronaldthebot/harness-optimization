@@ -47,8 +47,40 @@ uv run python run_task.py \
   --no-sandbox
 ```
 
-Writes `results/<run-id>/{config.json,transcript.jsonl,metrics.json,output/,scores.json}`.
+Writes `output/results/<run-id>/{config.json,transcript.jsonl,metrics.json,output/,scores.json}`.
 `scores.json` carries `all_pass`, `n_passed/n_criteria`, and `criterion_pass_rate`.
+
+## Outputs & the HF bucket
+
+All run artifacts live under a single `output/` root so they can be published to one place:
+
+- `output/results/<split>/…` — every rollout, deliverable, and `scores.json`.
+- `output/logs/meta/` — meta-loop state (`frontier.json`, `loop_state.json`,
+  `evolution_summary.jsonl`) and **`proposer_sessions/`** (one dir per iteration:
+  `events.jsonl`, `response.md`, per-tool logs).
+
+`output/` is **gitignored** and backed by the HF bucket
+[`joelniklaus/LAB-results`](https://huggingface.co/buckets/joelniklaus/LAB-results), which is the
+source of truth. It is mounted read-write with [`hf-mount`](https://github.com/huggingface/hf-mount)
+(NFS backend — no root, no kernel extension), so writes stream straight to the bucket:
+
+```bash
+brew install hf-mount   # one-time (macOS/Linux)
+# mount the bucket at output/ (advanced-writes = supports in-place edits + seeks)
+HF_TOKEN=$(hf auth token) hf-mount start bucket joelniklaus/LAB-results \
+  "$(pwd)/output" --advanced-writes
+hf-mount status                 # list mounts
+hf-mount stop "$(pwd)/output"   # unmount
+```
+
+If you'd rather run against local disk and push in one shot (bucket writes are eventually
+consistent — files can be stale for ~10 s and there is no cross-writer locking), skip the mount
+and sync instead:
+
+```bash
+hf buckets sync ./output hf://buckets/joelniklaus/LAB-results          # push
+hf buckets sync hf://buckets/joelniklaus/LAB-results ./output          # pull
+```
 
 ## Splits
 
@@ -85,16 +117,16 @@ uv run python benchmark.py --subset test --no-sandbox --parallel 4 --group basel
 ```
 
 Parallel (joblib), cached by deterministic run-id (interrupted sweeps resume), `tqdm`
-progress. Runs are written to `results/<split>/<group>/<model_short>/<task>/t<trial>/` and a
-per-model summary to `results/<split>/<group>/<model_short>.summary.json` (pooled criterion pass
+progress. Runs are written to `output/results/<split>/<group>/<model_short>/<task>/t<trial>/` and a
+per-model summary to `output/results/<split>/<group>/<model_short>.summary.json` (pooled criterion pass
 rate, macro criterion pass rate, all-pass rate). `model_short` precedes `<task>` so each
 (harness, model) cell is a single subtree — clean for comparing one harness across many models,
 and the per-model summary means multiple models under one group don't clobber each other.
-`results/` is gitignored.
+`output/` is gitignored and synced to the HF bucket (see [Outputs & the HF bucket](#outputs--the-hf-bucket)).
 
 `<split>` is `test` or `dev` (the named splits) or **`custom`** — the catch-all for any run
 invoked with `--tasks <ids>` instead of `--subset` (e.g. the proposer's ad-hoc A/B fix/regression
-slices). `results/custom/` is throwaway scratch; only `test` and `dev` hold reportable runs.
+slices). `output/results/custom/` is throwaway scratch; only `test` and `dev` hold reportable runs.
 
 **Any HF-router model** can be swapped in with `--model` (e.g. `--model Qwen/Qwen3-235B-A22B-Instruct-2507`
 or `--model deepseek-ai/DeepSeek-V4-Pro:together`). The adapter looks up that model's providers on
@@ -197,8 +229,8 @@ runs therefore write `input_tokens`, `output_tokens`, `total_tokens`, and `usage
 `metrics.json`. Older external runs created before the proxy was added may not have token counts.
 
 `benchmark_external.py` runs Goose, Pi, or mini-swe-agent with the same cache/summary layout:
-`results/<split>/<group>/<model_short>/<task>/t0/` plus
-`results/<split>/<group>/<model_short>.summary.json`.
+`output/results/<split>/<group>/<model_short>/<task>/t0/` plus
+`output/results/<split>/<group>/<model_short>.summary.json`.
 
 Goose requires the Goose CLI on PATH
 (`curl -fsSL https://github.com/block/goose/releases/download/stable/download_cli.sh | CONFIGURE=false bash`).
@@ -218,7 +250,7 @@ uv run python meta_harness.py --iterations 5 --eval-subset dev --no-sandbox --re
 ```
 
 By default a relaunch on the same model+subset **continues** the prior run: it keeps the frontier and
-**continues the global iteration count** (persisted in `logs/meta/loop_state.json`), so dev result dirs
+**continues the global iteration count** (persisted in `output/logs/meta/loop_state.json`), so dev result dirs
 stay a single contiguous `iterNN-<harness>` sequence. `--restart` archives the existing
 frontier/history/candidate results and re-numbers from iteration 1. (A different model/subset requires
 `--restart`, to avoid mixing optimizations.)
@@ -251,7 +283,7 @@ keep the search honest:
   can't promote a worse harness at a weight boundary. `scripts/retro_rescore_frontier.py` recomputes
   the frontier across all completed dev evals when the weights change.
 - **Leakage audit.** After each proposer session the loop rejects the iteration if it touched the
-  held-out `test` split — either `results/test/` or any test-split task id (caught even when read
+  held-out `test` split — either `output/results/test/` or any test-split task id (caught even when read
   directly under `vendor/`).
 - Candidates customize the loop via `harness_loop.run_loop` (compaction + custom-tool hooks)
   instead of copy-pasting the vendored `run_agent`.

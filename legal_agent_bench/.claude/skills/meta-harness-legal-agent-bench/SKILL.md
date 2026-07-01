@@ -27,7 +27,7 @@ criterion pass rate** (dense); the all-pass rate is the headline but too sparse 
 - **One mechanism per candidate.** Identify a specific failure mode from trajectories, then target it. No speculative "and also..." changes.
 - **Anti-overfitting:** no task-specific hints, never reference task names/ids/practice areas in harness *code*. (Selecting specific tasks to *measure* on is fine — that's experiment design, not overfitting — but the harness itself must help a lawyer on MANY unfamiliar matters.)
 - **Scoring hygiene.** The judge reads files from `output/` (and for criteria without an explicit deliverable list, it loads *every* file there). So your harness must keep `output/` clean: write ONLY final deliverables there, send scratch/intermediate/working files to `workspace/`, and write each deliverable under the **exact filename the task requests** (the deliverable matcher is fuzzy and can mis-resolve). Stray scratch files in `output/` are fed to the judge as if they were deliverables and can cost criteria you actually satisfied.
-- **NEVER touch the held-out test set.** Do not read `results/test/`**, do not inspect or select `test`-split tasks, do not look at test scores/trajectories. The `test` split is for final reporting only; reading it leaks the held-out set and invalidates the result. Work only with the `dev` split (the gate) and the general task pool.
+- **NEVER touch the held-out test set.** Do not read `output/results/test/`**, do not inspect or select `test`-split tasks, do not look at test scores/trajectories. The `test` split is for final reporting only; reading it leaks the held-out set and invalidates the result. Work only with the `dev` split (the gate) and the general task pool.
 - Do NOT modify `run_task.py`, `benchmark.py`, `harness_api.py`, `meta_harness.py`, or any existing candidate. Only create your new `agents/<name>.py` (and prompt/text files it needs). You *copy* the frontier candidate's file to your new name and adapt the copy — that's how mechanisms compound — but never edit an existing candidate in place.
 - **Put any throwaway analysis/validation/replay scripts you write in `proposer-scripts/`** (it's gitignored), e.g. `uv run python proposer-scripts/<name>.py` run from the repo root. Keep them out of `scripts/` (maintained tooling) and `agents/` (harnesses only).
 
@@ -179,10 +179,10 @@ never appears in dev cannot be confirmed here — that's a known limitation of t
 ## Workflow
 
 1. **Analyze.** Read the frontier file's **docstring** (what's already stacked) and the prompt's
-  lineage + not-promoted digest; then `logs/meta/evolution_summary.jsonl` and several `scores.json` +
-  `transcript.jsonl` under `results/dev/` — failures and passes. Find the
+  lineage + not-promoted digest; then `output/logs/meta/evolution_summary.jsonl` and several `scores.json` +
+  `transcript.jsonl` under `output/results/dev/` — failures and passes. Find the
   dominant failure mode, and check whether a not-promoted validated mechanism should simply be
-  compounded. **Do NOT read** `results/test/`** (held-out — leakage).
+  compounded. **Do NOT read** `output/results/test/`** (held-out — leakage).
 2. **Hypothesize.** One falsifiable claim: " raises criterion pass rate because ", and how you'll
   show it's real with noise-robust evidence (per "Validation discipline").
 3. **Research** best practices for the mechanism + the legal-work pattern.
@@ -190,7 +190,7 @@ never appears in dev cannot be confirmed here — that's a known limitation of t
   Smoke-check the import: `uv run python -c "from agents.<name> import Harness; Harness()"`.
 5. **Select** the fix slice + regression slice from `splits/task_profile.json` (see above).
 6. **A/B evaluate yourself** (Bash). **Do NOT re-run the frontier** — its per-task dev scores are
-  already cached (the prompt gives the path, `results/dev/<frontier_group>/…/scores.json`). Run only
+  already cached (the prompt gives the path, `output/results/dev/<frontier_group>/…/scores.json`). Run only
   your candidate on the fix+regression slice:
 
 ```bash
