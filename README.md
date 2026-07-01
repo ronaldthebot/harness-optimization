@@ -5,6 +5,8 @@
 Meta-Harness is a framework for automated search over task-specific model harnesses: the code around a fixed base model that decides what to store, retrieve, and show while the model works. This repo contains the framework and two reference experiments from the paper.
 The paper is [Meta-Harness: End-to-End Optimization of Model Harnesses](https://arxiv.org/abs/2603.28052).
 
+**Blog post:** [*Don't Train the Model, Evolve the Harness*](https://huggingface.co/spaces/joelniklaus/harness-optimization) walks through applying Meta-Harness to Harvey's Legal Agent Benchmark — holding an open model fixed while an automated loop rewrites only the harness. The full experiment lives under [`legal_agent_bench/`](legal_agent_bench/README.md).
+
 **If you end up building something cool with Meta-Harness, please let us know!** We would be happy to showcase it here in the main README and link to your repository, artifact, blog post, paper, or whatever else is most useful.
 
 ## Contents
@@ -13,6 +15,7 @@ The paper is [Meta-Harness: End-to-End Optimization of Model Harnesses](https://
 - Two paper reference experiments under `reference_examples/`:
   - [`reference_examples/text_classification/`](reference_examples/text_classification/README.md): memory-system search for text classification.
   - [`reference_examples/terminal_bench_2/`](reference_examples/terminal_bench_2/README.md): scaffold evolution for Terminal-Bench 2.0.
+- An applied experiment under [`legal_agent_bench/`](legal_agent_bench/README.md): optimizing the harness of a fixed open model on Harvey's Legal Agent Benchmark (the subject of the [blog post](https://huggingface.co/spaces/joelniklaus/harness-optimization)).
 - The optimized Terminal-Bench 2 harness from the paper lives in the separate artifact repo: [stanford-iris-lab/meta-harness-tbench2-artifact](https://github.com/stanford-iris-lab/meta-harness-tbench2-artifact).
 - Shared infrastructure helpers live under `shared/`. Today this includes `shared/hf_router/`, a
   reusable Hugging Face Inference Providers transport layer for streaming Chat Completions, provider
@@ -63,5 +66,18 @@ If this repository is useful for your research, please cite the paper:
       archivePrefix={arXiv},
       primaryClass={cs.AI},
       url={https://arxiv.org/abs/2603.28052},
+}
+```
+
+To cite the Legal Agent Benchmark harness-optimization experiment or the blog post:
+
+```bibtex
+@misc{niklaus2026evolveharness,
+      title={Don't Train the Model, Evolve the Harness},
+      author={Joel Niklaus},
+      year={2026},
+      month={jun},
+      howpublished={Hugging Face Spaces},
+      url={https://huggingface.co/spaces/joelniklaus/harness-optimization},
 }
 ```
