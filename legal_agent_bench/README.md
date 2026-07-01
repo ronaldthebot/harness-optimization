@@ -232,10 +232,10 @@ runs therefore write `input_tokens`, `output_tokens`, `total_tokens`, and `usage
 `output/results/<split>/<group>/<model_short>/<task>/t0/` plus
 `output/results/<split>/<group>/<model_short>.summary.json`.
 
-Goose requires the Goose CLI on PATH
-(`curl -fsSL https://github.com/block/goose/releases/download/stable/download_cli.sh | CONFIGURE=false bash`).
-Pi uses `pi` by default (override with `PI_BIN`). mini-swe-agent uses `mini` by default (override with
-`MINI_SWE_BIN`).
+Goose is invoked at `~/.local/bin/goose` (where the official installer places it; no env override):
+`curl -fsSL https://github.com/block/goose/releases/download/stable/download_cli.sh | CONFIGURE=false bash`.
+Pi uses `pi` on PATH by default (override with `PI_BIN`). mini-swe-agent uses `mini` by default (override
+with `MINI_SWE_BIN`).
 
 Illustrative result on an earlier 10-task subset (superseded by the current split):
 **vanilla LAB 72.7% pooled criterion / 10% all-pass vs Goose 46.9% / 0%**. The domain-specific
