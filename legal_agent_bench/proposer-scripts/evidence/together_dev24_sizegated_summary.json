@@ -1,0 +1,742 @@
+{
+  "group": "sizegated_compaction",
+  "model": "deepseek-ai/DeepSeek-V4-Pro:together",
+  "judge_model": "claude-sonnet-4-6",
+  "harness": "sizegated_compaction",
+  "subset": "dev",
+  "trials": 3,
+  "no_sandbox": true,
+  "created_at": "2026-07-03T03:07:15.095693+00:00",
+  "aggregate": {
+    "n_runs": 72,
+    "n_errors": 0,
+    "pooled_criterion_pass_rate": 0.7818510975333786,
+    "macro_criterion_pass_rate": 0.7950638470325351,
+    "all_pass_rate": 0.027777777777777776,
+    "total_criteria": 4419,
+    "total_passed": 3455,
+    "mean_total_tokens": 2445826.6666666665
+  },
+  "per_run": [
+    {
+      "task": "antitrust-competition/draft-pre-notification-briefing-paper",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/antitrust-competition/draft-pre-notification-briefing-paper/t0",
+      "all_pass": false,
+      "n_passed": 58,
+      "n_criteria": 60,
+      "criterion_pass_rate": 0.9667,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "antitrust-competition/draft-pre-notification-briefing-paper",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/antitrust-competition/draft-pre-notification-briefing-paper/t1",
+      "all_pass": false,
+      "n_passed": 59,
+      "n_criteria": 60,
+      "criterion_pass_rate": 0.9833,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "antitrust-competition/draft-pre-notification-briefing-paper",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/antitrust-competition/draft-pre-notification-briefing-paper/t2",
+      "all_pass": false,
+      "n_passed": 44,
+      "n_criteria": 60,
+      "criterion_pass_rate": 0.7333,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "arbitration-international-dispute-resolution/analyze-arbitration-award-for-new-york-convention-enforcement-defenses",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/arbitration-international-dispute-resolution/analyze-arbitration-award-for-new-york-convention-enforcement-defenses/t0",
+      "all_pass": false,
+      "n_passed": 39,
+      "n_criteria": 43,
+      "criterion_pass_rate": 0.907,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "arbitration-international-dispute-resolution/analyze-arbitration-award-for-new-york-convention-enforcement-defenses",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/arbitration-international-dispute-resolution/analyze-arbitration-award-for-new-york-convention-enforcement-defenses/t1",
+      "all_pass": false,
+      "n_passed": 39,
+      "n_criteria": 43,
+      "criterion_pass_rate": 0.907,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "arbitration-international-dispute-resolution/analyze-arbitration-award-for-new-york-convention-enforcement-defenses",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/arbitration-international-dispute-resolution/analyze-arbitration-award-for-new-york-convention-enforcement-defenses/t2",
+      "all_pass": false,
+      "n_passed": 37,
+      "n_criteria": 43,
+      "criterion_pass_rate": 0.8605,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "banking-finance/identify-term-sheet-issues",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/banking-finance/identify-term-sheet-issues/t0",
+      "all_pass": false,
+      "n_passed": 24,
+      "n_criteria": 34,
+      "criterion_pass_rate": 0.7059,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "banking-finance/identify-term-sheet-issues",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/banking-finance/identify-term-sheet-issues/t1",
+      "all_pass": false,
+      "n_passed": 25,
+      "n_criteria": 34,
+      "criterion_pass_rate": 0.7353,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "banking-finance/identify-term-sheet-issues",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/banking-finance/identify-term-sheet-issues/t2",
+      "all_pass": false,
+      "n_passed": 25,
+      "n_criteria": 34,
+      "criterion_pass_rate": 0.7353,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "bankruptcy-restructuring/extract-loan-agreement-terms/scenario-02",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/bankruptcy-restructuring/extract-loan-agreement-terms/scenario-02/t0",
+      "all_pass": false,
+      "n_passed": 92,
+      "n_criteria": 102,
+      "criterion_pass_rate": 0.902,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "bankruptcy-restructuring/extract-loan-agreement-terms/scenario-02",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/bankruptcy-restructuring/extract-loan-agreement-terms/scenario-02/t1",
+      "all_pass": false,
+      "n_passed": 85,
+      "n_criteria": 102,
+      "criterion_pass_rate": 0.8333,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "bankruptcy-restructuring/extract-loan-agreement-terms/scenario-02",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/bankruptcy-restructuring/extract-loan-agreement-terms/scenario-02/t2",
+      "all_pass": false,
+      "n_passed": 89,
+      "n_criteria": 102,
+      "criterion_pass_rate": 0.8725,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "capital-markets/analyze-counterparty-markup-of-underwriting-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/capital-markets/analyze-counterparty-markup-of-underwriting-agreement/t0",
+      "all_pass": true,
+      "n_passed": 58,
+      "n_criteria": 58,
+      "criterion_pass_rate": 1.0,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "capital-markets/analyze-counterparty-markup-of-underwriting-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/capital-markets/analyze-counterparty-markup-of-underwriting-agreement/t1",
+      "all_pass": false,
+      "n_passed": 55,
+      "n_criteria": 58,
+      "criterion_pass_rate": 0.9483,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "capital-markets/analyze-counterparty-markup-of-underwriting-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/capital-markets/analyze-counterparty-markup-of-underwriting-agreement/t2",
+      "all_pass": true,
+      "n_passed": 58,
+      "n_criteria": 58,
+      "criterion_pass_rate": 1.0,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "corporate-governance/research-regulatory-approval-requirements-for-new-fintech-lending-business-line",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/corporate-governance/research-regulatory-approval-requirements-for-new-fintech-lending-business-line/t0",
+      "all_pass": false,
+      "n_passed": 49,
+      "n_criteria": 52,
+      "criterion_pass_rate": 0.9423,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "corporate-governance/research-regulatory-approval-requirements-for-new-fintech-lending-business-line",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/corporate-governance/research-regulatory-approval-requirements-for-new-fintech-lending-business-line/t1",
+      "all_pass": false,
+      "n_passed": 49,
+      "n_criteria": 52,
+      "criterion_pass_rate": 0.9423,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "corporate-governance/research-regulatory-approval-requirements-for-new-fintech-lending-business-line",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/corporate-governance/research-regulatory-approval-requirements-for-new-fintech-lending-business-line/t2",
+      "all_pass": false,
+      "n_passed": 47,
+      "n_criteria": 52,
+      "criterion_pass_rate": 0.9038,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "corporate-ma/draft-restrictive-covenant-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/corporate-ma/draft-restrictive-covenant-agreement/t0",
+      "all_pass": false,
+      "n_passed": 54,
+      "n_criteria": 62,
+      "criterion_pass_rate": 0.871,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "corporate-ma/draft-restrictive-covenant-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/corporate-ma/draft-restrictive-covenant-agreement/t1",
+      "all_pass": false,
+      "n_passed": 55,
+      "n_criteria": 62,
+      "criterion_pass_rate": 0.8871,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "corporate-ma/draft-restrictive-covenant-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/corporate-ma/draft-restrictive-covenant-agreement/t2",
+      "all_pass": false,
+      "n_passed": 49,
+      "n_criteria": 62,
+      "criterion_pass_rate": 0.7903,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "data-privacy-cybersecurity/identify-issues-in-transfer-impact-assessment",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/data-privacy-cybersecurity/identify-issues-in-transfer-impact-assessment/t0",
+      "all_pass": false,
+      "n_passed": 25,
+      "n_criteria": 33,
+      "criterion_pass_rate": 0.7576,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "data-privacy-cybersecurity/identify-issues-in-transfer-impact-assessment",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/data-privacy-cybersecurity/identify-issues-in-transfer-impact-assessment/t1",
+      "all_pass": false,
+      "n_passed": 25,
+      "n_criteria": 33,
+      "criterion_pass_rate": 0.7576,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "data-privacy-cybersecurity/identify-issues-in-transfer-impact-assessment",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/data-privacy-cybersecurity/identify-issues-in-transfer-impact-assessment/t2",
+      "all_pass": false,
+      "n_passed": 25,
+      "n_criteria": 33,
+      "criterion_pass_rate": 0.7576,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "emerging-companies-venture-capital/identify-issues-in-investors-rights-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/emerging-companies-venture-capital/identify-issues-in-investors-rights-agreement/t0",
+      "all_pass": false,
+      "n_passed": 30,
+      "n_criteria": 37,
+      "criterion_pass_rate": 0.8108,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "emerging-companies-venture-capital/identify-issues-in-investors-rights-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/emerging-companies-venture-capital/identify-issues-in-investors-rights-agreement/t1",
+      "all_pass": false,
+      "n_passed": 33,
+      "n_criteria": 37,
+      "criterion_pass_rate": 0.8919,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "emerging-companies-venture-capital/identify-issues-in-investors-rights-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/emerging-companies-venture-capital/identify-issues-in-investors-rights-agreement/t2",
+      "all_pass": false,
+      "n_passed": 31,
+      "n_criteria": 37,
+      "criterion_pass_rate": 0.8378,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "employment-labor/compare-non",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/employment-labor/compare-non/t0",
+      "all_pass": false,
+      "n_passed": 31,
+      "n_criteria": 38,
+      "criterion_pass_rate": 0.8158,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "employment-labor/compare-non",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/employment-labor/compare-non/t1",
+      "all_pass": false,
+      "n_passed": 32,
+      "n_criteria": 38,
+      "criterion_pass_rate": 0.8421,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "employment-labor/compare-non",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/employment-labor/compare-non/t2",
+      "all_pass": false,
+      "n_passed": 34,
+      "n_criteria": 38,
+      "criterion_pass_rate": 0.8947,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "energy-natural-resources/draft-power-purchase-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/energy-natural-resources/draft-power-purchase-agreement/t0",
+      "all_pass": false,
+      "n_passed": 52,
+      "n_criteria": 91,
+      "criterion_pass_rate": 0.5714,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "energy-natural-resources/draft-power-purchase-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/energy-natural-resources/draft-power-purchase-agreement/t1",
+      "all_pass": false,
+      "n_passed": 19,
+      "n_criteria": 91,
+      "criterion_pass_rate": 0.2088,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "energy-natural-resources/draft-power-purchase-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/energy-natural-resources/draft-power-purchase-agreement/t2",
+      "all_pass": false,
+      "n_passed": 16,
+      "n_criteria": 91,
+      "criterion_pass_rate": 0.1758,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "environmental-esg/draft-markup-of-administrative-settlement-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/environmental-esg/draft-markup-of-administrative-settlement-agreement/t0",
+      "all_pass": false,
+      "n_passed": 52,
+      "n_criteria": 53,
+      "criterion_pass_rate": 0.9811,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "environmental-esg/draft-markup-of-administrative-settlement-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/environmental-esg/draft-markup-of-administrative-settlement-agreement/t1",
+      "all_pass": false,
+      "n_passed": 48,
+      "n_criteria": 53,
+      "criterion_pass_rate": 0.9057,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "environmental-esg/draft-markup-of-administrative-settlement-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/environmental-esg/draft-markup-of-administrative-settlement-agreement/t2",
+      "all_pass": false,
+      "n_passed": 51,
+      "n_criteria": 53,
+      "criterion_pass_rate": 0.9623,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "funds-asset-management/draft-compliance-manual",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/funds-asset-management/draft-compliance-manual/t0",
+      "all_pass": false,
+      "n_passed": 59,
+      "n_criteria": 101,
+      "criterion_pass_rate": 0.5842,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "funds-asset-management/draft-compliance-manual",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/funds-asset-management/draft-compliance-manual/t1",
+      "all_pass": false,
+      "n_passed": 87,
+      "n_criteria": 101,
+      "criterion_pass_rate": 0.8614,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "funds-asset-management/draft-compliance-manual",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/funds-asset-management/draft-compliance-manual/t2",
+      "all_pass": false,
+      "n_passed": 93,
+      "n_criteria": 101,
+      "criterion_pass_rate": 0.9208,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "healthcare-life-sciences/draft-management-services-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/healthcare-life-sciences/draft-management-services-agreement/t0",
+      "all_pass": false,
+      "n_passed": 87,
+      "n_criteria": 94,
+      "criterion_pass_rate": 0.9255,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "healthcare-life-sciences/draft-management-services-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/healthcare-life-sciences/draft-management-services-agreement/t1",
+      "all_pass": false,
+      "n_passed": 66,
+      "n_criteria": 94,
+      "criterion_pass_rate": 0.7021,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "healthcare-life-sciences/draft-management-services-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/healthcare-life-sciences/draft-management-services-agreement/t2",
+      "all_pass": false,
+      "n_passed": 88,
+      "n_criteria": 94,
+      "criterion_pass_rate": 0.9362,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "immigration/identify-compliance-issues-in-employee-i",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/immigration/identify-compliance-issues-in-employee-i/t0",
+      "all_pass": false,
+      "n_passed": 33,
+      "n_criteria": 39,
+      "criterion_pass_rate": 0.8462,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "immigration/identify-compliance-issues-in-employee-i",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/immigration/identify-compliance-issues-in-employee-i/t1",
+      "all_pass": false,
+      "n_passed": 30,
+      "n_criteria": 39,
+      "criterion_pass_rate": 0.7692,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "immigration/identify-compliance-issues-in-employee-i",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/immigration/identify-compliance-issues-in-employee-i/t2",
+      "all_pass": false,
+      "n_passed": 25,
+      "n_criteria": 39,
+      "criterion_pass_rate": 0.641,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "insurance/draft-change-of-control-application",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/insurance/draft-change-of-control-application/t0",
+      "all_pass": false,
+      "n_passed": 60,
+      "n_criteria": 72,
+      "criterion_pass_rate": 0.8333,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "insurance/draft-change-of-control-application",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/insurance/draft-change-of-control-application/t1",
+      "all_pass": false,
+      "n_passed": 27,
+      "n_criteria": 72,
+      "criterion_pass_rate": 0.375,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "insurance/draft-change-of-control-application",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/insurance/draft-change-of-control-application/t2",
+      "all_pass": false,
+      "n_passed": 19,
+      "n_criteria": 72,
+      "criterion_pass_rate": 0.2639,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "intellectual-property/research-trade-secret-protections-for-departing-employee",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/intellectual-property/research-trade-secret-protections-for-departing-employee/t0",
+      "all_pass": false,
+      "n_passed": 55,
+      "n_criteria": 62,
+      "criterion_pass_rate": 0.8871,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "intellectual-property/research-trade-secret-protections-for-departing-employee",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/intellectual-property/research-trade-secret-protections-for-departing-employee/t1",
+      "all_pass": false,
+      "n_passed": 57,
+      "n_criteria": 62,
+      "criterion_pass_rate": 0.9194,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "intellectual-property/research-trade-secret-protections-for-departing-employee",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/intellectual-property/research-trade-secret-protections-for-departing-employee/t2",
+      "all_pass": false,
+      "n_passed": 57,
+      "n_criteria": 62,
+      "criterion_pass_rate": 0.9194,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "international-trade-sanctions/compare-entity-details-against-export-control-classification-lists",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/international-trade-sanctions/compare-entity-details-against-export-control-classification-lists/t0",
+      "all_pass": false,
+      "n_passed": 41,
+      "n_criteria": 47,
+      "criterion_pass_rate": 0.8723,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "international-trade-sanctions/compare-entity-details-against-export-control-classification-lists",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/international-trade-sanctions/compare-entity-details-against-export-control-classification-lists/t1",
+      "all_pass": false,
+      "n_passed": 41,
+      "n_criteria": 47,
+      "criterion_pass_rate": 0.8723,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "international-trade-sanctions/compare-entity-details-against-export-control-classification-lists",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/international-trade-sanctions/compare-entity-details-against-export-control-classification-lists/t2",
+      "all_pass": false,
+      "n_passed": 42,
+      "n_criteria": 47,
+      "criterion_pass_rate": 0.8936,
+      "error": null,
+      "cached": true
+    },
+    {
+      "task": "litigation-dispute-resolution/draft-motion-for-summary-judgment",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/litigation-dispute-resolution/draft-motion-for-summary-judgment/t0",
+      "all_pass": false,
+      "n_passed": 47,
+      "n_criteria": 69,
+      "criterion_pass_rate": 0.6812,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "litigation-dispute-resolution/draft-motion-for-summary-judgment",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/litigation-dispute-resolution/draft-motion-for-summary-judgment/t1",
+      "all_pass": false,
+      "n_passed": 55,
+      "n_criteria": 69,
+      "criterion_pass_rate": 0.7971,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "litigation-dispute-resolution/draft-motion-for-summary-judgment",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/litigation-dispute-resolution/draft-motion-for-summary-judgment/t2",
+      "all_pass": false,
+      "n_passed": 42,
+      "n_criteria": 69,
+      "criterion_pass_rate": 0.6087,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "real-estate/draft-purchase-and-sale-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/real-estate/draft-purchase-and-sale-agreement/t0",
+      "all_pass": false,
+      "n_passed": 92,
+      "n_criteria": 95,
+      "criterion_pass_rate": 0.9684,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "real-estate/draft-purchase-and-sale-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/real-estate/draft-purchase-and-sale-agreement/t1",
+      "all_pass": false,
+      "n_passed": 92,
+      "n_criteria": 95,
+      "criterion_pass_rate": 0.9684,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "real-estate/draft-purchase-and-sale-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/real-estate/draft-purchase-and-sale-agreement/t2",
+      "all_pass": false,
+      "n_passed": 91,
+      "n_criteria": 95,
+      "criterion_pass_rate": 0.9579,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "structured-finance-securitization/compare-offering-memorandum-against-indenture",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/structured-finance-securitization/compare-offering-memorandum-against-indenture/t0",
+      "all_pass": false,
+      "n_passed": 30,
+      "n_criteria": 37,
+      "criterion_pass_rate": 0.8108,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "structured-finance-securitization/compare-offering-memorandum-against-indenture",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/structured-finance-securitization/compare-offering-memorandum-against-indenture/t1",
+      "all_pass": false,
+      "n_passed": 31,
+      "n_criteria": 37,
+      "criterion_pass_rate": 0.8378,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "structured-finance-securitization/compare-offering-memorandum-against-indenture",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/structured-finance-securitization/compare-offering-memorandum-against-indenture/t2",
+      "all_pass": false,
+      "n_passed": 30,
+      "n_criteria": 37,
+      "criterion_pass_rate": 0.8108,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "tax/analyze-section-382-analysis",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/tax/analyze-section-382-analysis/t0",
+      "all_pass": false,
+      "n_passed": 69,
+      "n_criteria": 107,
+      "criterion_pass_rate": 0.6449,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "tax/analyze-section-382-analysis",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/tax/analyze-section-382-analysis/t1",
+      "all_pass": false,
+      "n_passed": 63,
+      "n_criteria": 107,
+      "criterion_pass_rate": 0.5888,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "tax/analyze-section-382-analysis",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/tax/analyze-section-382-analysis/t2",
+      "all_pass": false,
+      "n_passed": 69,
+      "n_criteria": 107,
+      "criterion_pass_rate": 0.6449,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "trusts-estates-private-client/identify-issues-in-counterpartys-motion-brief",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/trusts-estates-private-client/identify-issues-in-counterpartys-motion-brief/t0",
+      "all_pass": false,
+      "n_passed": 27,
+      "n_criteria": 35,
+      "criterion_pass_rate": 0.7714,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "trusts-estates-private-client/identify-issues-in-counterpartys-motion-brief",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/trusts-estates-private-client/identify-issues-in-counterpartys-motion-brief/t1",
+      "all_pass": false,
+      "n_passed": 29,
+      "n_criteria": 35,
+      "criterion_pass_rate": 0.8286,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "trusts-estates-private-client/identify-issues-in-counterpartys-motion-brief",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/trusts-estates-private-client/identify-issues-in-counterpartys-motion-brief/t2",
+      "all_pass": false,
+      "n_passed": 28,
+      "n_criteria": 35,
+      "criterion_pass_rate": 0.8,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "white-collar-defense-investigations/draft-markup-of-deferred-prosecution-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/white-collar-defense-investigations/draft-markup-of-deferred-prosecution-agreement/t0",
+      "all_pass": false,
+      "n_passed": 48,
+      "n_criteria": 52,
+      "criterion_pass_rate": 0.9231,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "white-collar-defense-investigations/draft-markup-of-deferred-prosecution-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/white-collar-defense-investigations/draft-markup-of-deferred-prosecution-agreement/t1",
+      "all_pass": false,
+      "n_passed": 51,
+      "n_criteria": 52,
+      "criterion_pass_rate": 0.9808,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "white-collar-defense-investigations/draft-markup-of-deferred-prosecution-agreement",
+      "run_id": "dev/sizegated_compaction/DeepSeek-V4-Pro-together/white-collar-defense-investigations/draft-markup-of-deferred-prosecution-agreement/t2",
+      "all_pass": false,
+      "n_passed": 0,
+      "n_criteria": 52,
+      "criterion_pass_rate": 0.0,
+      "error": null,
+      "cached": false
+    }
+  ]
+}

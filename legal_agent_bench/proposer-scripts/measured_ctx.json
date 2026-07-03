@@ -1,0 +1,46 @@
+{
+  "model": "deepseek-ai/DeepSeek-V4-Pro:together",
+  "measured_ctx": 483109,
+  "max_accepted_prompt_tokens": 483109,
+  "lower_bound_only": false,
+  "probes": [
+    {
+      "target_tokens": 632000,
+      "accepted": false,
+      "error": "BadRequestError: Error code: 400 - {'id': 'oqXCadG-gBAtS-a14ebd83ff28a153', 'error': {'message': {'type': 'Bad Request', 'code': 'context_length_exceeded', 'message': \"This model's maximum context length is 512000 tokens, but the request resolved to 1264111 input tokens (including image/vision expansion). Reduce the input length, image resolution, or the number of images.\", 'param': None}, 'type': 'invalid_request_error', 'param': None, 'code': None}}",
+      "elapsed_seconds": 4.11
+    },
+    {
+      "target_tokens": 347999,
+      "accepted": false,
+      "error": "BadRequestError: Error code: 400 - {'id': 'oqXCbdi-3QRW2y-a14ebd986ff6c06c', 'error': {'message': {'type': 'Bad Request', 'code': 'context_length_exceeded', 'message': \"This model's maximum context length is 512000 tokens, but the request resolved to 696109 input tokens (including image/vision expansion). Reduce the input length, image resolution, or the number of images.\", 'param': None}, 'type': 'invalid_request_error', 'param': None, 'code': None}}",
+      "elapsed_seconds": 2.08
+    },
+    {
+      "target_tokens": 205999,
+      "accepted": true,
+      "raw_request_succeeded": true,
+      "prompt_tokens": 412109,
+      "completion_tokens": 1,
+      "truncation_suspected": false,
+      "elapsed_seconds": 45.06
+    },
+    {
+      "target_tokens": 276999,
+      "accepted": false,
+      "error": "BadRequestError: Error code: 400 - {'id': 'oqXCqbS-3QRW2y-a14ebebdf9330586', 'error': {'message': {'type': 'Bad Request', 'code': 'context_length_exceeded', 'message': \"This model's maximum context length is 512000 tokens, but the request resolved to 554109 input tokens (including image/vision expansion). Reduce the input length, image resolution, or the number of images.\", 'param': None}, 'type': 'invalid_request_error', 'param': None, 'code': None}}",
+      "elapsed_seconds": 1.57
+    },
+    {
+      "target_tokens": 241499,
+      "accepted": true,
+      "raw_request_succeeded": true,
+      "prompt_tokens": 483109,
+      "completion_tokens": 1,
+      "truncation_suspected": false,
+      "elapsed_seconds": 45.86
+    }
+  ],
+  "created_at": "2026-07-02T15:40:33.112311+00:00",
+  "notes": "Measured against the serving endpoint, not a model-card context number."
+}

@@ -1,0 +1,230 @@
+{
+  "measured_ctx": 483109,
+  "pressure_threshold_0_6": 289865,
+  "summary": {
+    "n_dev_tasks": 24,
+    "n_tasks_over_0_6_measured_ctx": 0,
+    "dev_can_exercise_mechanism": false,
+    "max_corpus_tokens": 132869,
+    "max_baseline_peak_prompt_tokens": 149436
+  },
+  "pressure_tasks": [],
+  "rows": [
+    {
+      "task": "funds-asset-management/draft-compliance-manual",
+      "corpus_tokens_manifest": 132869,
+      "baseline_peak_prompt_tokens": 132836,
+      "peak_fill": 0.274961,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/funds-asset-management/draft-compliance-manual/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "litigation-dispute-resolution/draft-motion-for-summary-judgment",
+      "corpus_tokens_manifest": 132153,
+      "baseline_peak_prompt_tokens": 139406,
+      "peak_fill": 0.28856,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/litigation-dispute-resolution/draft-motion-for-summary-judgment/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "bankruptcy-restructuring/extract-loan-agreement-terms/scenario-02",
+      "corpus_tokens_manifest": 110927,
+      "baseline_peak_prompt_tokens": 109896,
+      "peak_fill": 0.227477,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/bankruptcy-restructuring/extract-loan-agreement-terms/scenario-02/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "real-estate/draft-purchase-and-sale-agreement",
+      "corpus_tokens_manifest": 104771,
+      "baseline_peak_prompt_tokens": 108037,
+      "peak_fill": 0.223629,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/real-estate/draft-purchase-and-sale-agreement/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "energy-natural-resources/draft-power-purchase-agreement",
+      "corpus_tokens_manifest": 101863,
+      "baseline_peak_prompt_tokens": 134032,
+      "peak_fill": 0.277436,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/energy-natural-resources/draft-power-purchase-agreement/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "insurance/draft-change-of-control-application",
+      "corpus_tokens_manifest": 100872,
+      "baseline_peak_prompt_tokens": 105816,
+      "peak_fill": 0.219031,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/insurance/draft-change-of-control-application/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "tax/analyze-section-382-analysis",
+      "corpus_tokens_manifest": 83796,
+      "baseline_peak_prompt_tokens": 71458,
+      "peak_fill": 0.147913,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/tax/analyze-section-382-analysis/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "intellectual-property/research-trade-secret-protections-for-departing-employee",
+      "corpus_tokens_manifest": 83276,
+      "baseline_peak_prompt_tokens": 85264,
+      "peak_fill": 0.17649,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/intellectual-property/research-trade-secret-protections-for-departing-employee/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "corporate-governance/research-regulatory-approval-requirements-for-new-fintech-lending-business-line",
+      "corpus_tokens_manifest": 75096,
+      "baseline_peak_prompt_tokens": 82001,
+      "peak_fill": 0.169736,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/corporate-governance/research-regulatory-approval-requirements-for-new-fintech-lending-business-line/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "antitrust-competition/draft-pre-notification-briefing-paper",
+      "corpus_tokens_manifest": 73742,
+      "baseline_peak_prompt_tokens": 89546,
+      "peak_fill": 0.185354,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/antitrust-competition/draft-pre-notification-briefing-paper/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "capital-markets/analyze-counterparty-markup-of-underwriting-agreement",
+      "corpus_tokens_manifest": 73275,
+      "baseline_peak_prompt_tokens": 97407,
+      "peak_fill": 0.201625,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/capital-markets/analyze-counterparty-markup-of-underwriting-agreement/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "international-trade-sanctions/compare-entity-details-against-export-control-classification-lists",
+      "corpus_tokens_manifest": 72041,
+      "baseline_peak_prompt_tokens": 55258,
+      "peak_fill": 0.11438,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/international-trade-sanctions/compare-entity-details-against-export-control-classification-lists/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "white-collar-defense-investigations/draft-markup-of-deferred-prosecution-agreement",
+      "corpus_tokens_manifest": 64989,
+      "baseline_peak_prompt_tokens": 105625,
+      "peak_fill": 0.218636,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/white-collar-defense-investigations/draft-markup-of-deferred-prosecution-agreement/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "arbitration-international-dispute-resolution/analyze-arbitration-award-for-new-york-convention-enforcement-defenses",
+      "corpus_tokens_manifest": 62856,
+      "baseline_peak_prompt_tokens": 82475,
+      "peak_fill": 0.170717,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/arbitration-international-dispute-resolution/analyze-arbitration-award-for-new-york-convention-enforcement-defenses/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "data-privacy-cybersecurity/identify-issues-in-transfer-impact-assessment",
+      "corpus_tokens_manifest": 62330,
+      "baseline_peak_prompt_tokens": 69446,
+      "peak_fill": 0.143748,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/data-privacy-cybersecurity/identify-issues-in-transfer-impact-assessment/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "structured-finance-securitization/compare-offering-memorandum-against-indenture",
+      "corpus_tokens_manifest": 59772,
+      "baseline_peak_prompt_tokens": 56222,
+      "peak_fill": 0.116375,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/structured-finance-securitization/compare-offering-memorandum-against-indenture/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "emerging-companies-venture-capital/identify-issues-in-investors-rights-agreement",
+      "corpus_tokens_manifest": 57671,
+      "baseline_peak_prompt_tokens": 83691,
+      "peak_fill": 0.173234,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/emerging-companies-venture-capital/identify-issues-in-investors-rights-agreement/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "healthcare-life-sciences/draft-management-services-agreement",
+      "corpus_tokens_manifest": 55215,
+      "baseline_peak_prompt_tokens": 52496,
+      "peak_fill": 0.108663,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/healthcare-life-sciences/draft-management-services-agreement/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "environmental-esg/draft-markup-of-administrative-settlement-agreement",
+      "corpus_tokens_manifest": 47705,
+      "baseline_peak_prompt_tokens": 149436,
+      "peak_fill": 0.309321,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/environmental-esg/draft-markup-of-administrative-settlement-agreement/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "trusts-estates-private-client/identify-issues-in-counterpartys-motion-brief",
+      "corpus_tokens_manifest": 40397,
+      "baseline_peak_prompt_tokens": 46207,
+      "peak_fill": 0.095645,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/trusts-estates-private-client/identify-issues-in-counterpartys-motion-brief/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "immigration/identify-compliance-issues-in-employee-i",
+      "corpus_tokens_manifest": 33147,
+      "baseline_peak_prompt_tokens": 74753,
+      "peak_fill": 0.154733,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/immigration/identify-compliance-issues-in-employee-i/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "corporate-ma/draft-restrictive-covenant-agreement",
+      "corpus_tokens_manifest": 32899,
+      "baseline_peak_prompt_tokens": 53632,
+      "peak_fill": 0.111014,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/corporate-ma/draft-restrictive-covenant-agreement/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "employment-labor/compare-non",
+      "corpus_tokens_manifest": 27060,
+      "baseline_peak_prompt_tokens": 46501,
+      "peak_fill": 0.096254,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/employment-labor/compare-non/t0",
+      "baseline_cached": true
+    },
+    {
+      "task": "banking-finance/identify-term-sheet-issues",
+      "corpus_tokens_manifest": 23812,
+      "baseline_peak_prompt_tokens": 38612,
+      "peak_fill": 0.079924,
+      "corpus_gt_0_6_measured_ctx": false,
+      "baseline_run_id": "dev/baseline_vanilla_repro/DeepSeek-V4-Pro-together/banking-finance/identify-term-sheet-issues/t0",
+      "baseline_cached": true
+    }
+  ]
+}

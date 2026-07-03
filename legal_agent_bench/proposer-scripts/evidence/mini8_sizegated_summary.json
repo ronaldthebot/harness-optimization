@@ -1,0 +1,182 @@
+{
+  "group": "mini8_direct_sizegated",
+  "model": "deepseek-v4-pro",
+  "judge_model": "claude-sonnet-4-6",
+  "harness": "sizegated_compaction",
+  "subset": null,
+  "trials": 2,
+  "no_sandbox": true,
+  "created_at": "2026-07-03T05:03:12.077640+00:00",
+  "aggregate": {
+    "n_runs": 16,
+    "n_errors": 0,
+    "pooled_criterion_pass_rate": 0.8866171003717472,
+    "macro_criterion_pass_rate": 0.86606329570028,
+    "all_pass_rate": 0.0,
+    "total_criteria": 1076,
+    "total_passed": 954,
+    "mean_total_tokens": 1674068.25
+  },
+  "per_run": [
+    {
+      "task": "banking-finance/identify-term-sheet-issues",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/banking-finance/identify-term-sheet-issues/t0",
+      "all_pass": false,
+      "n_passed": 27,
+      "n_criteria": 34,
+      "criterion_pass_rate": 0.7941,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "banking-finance/identify-term-sheet-issues",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/banking-finance/identify-term-sheet-issues/t1",
+      "all_pass": false,
+      "n_passed": 26,
+      "n_criteria": 34,
+      "criterion_pass_rate": 0.7647,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "employment-labor/compare-non",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/employment-labor/compare-non/t0",
+      "all_pass": false,
+      "n_passed": 31,
+      "n_criteria": 38,
+      "criterion_pass_rate": 0.8158,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "employment-labor/compare-non",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/employment-labor/compare-non/t1",
+      "all_pass": false,
+      "n_passed": 31,
+      "n_criteria": 38,
+      "criterion_pass_rate": 0.8158,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "white-collar-defense-investigations/draft-markup-of-deferred-prosecution-agreement",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/white-collar-defense-investigations/draft-markup-of-deferred-prosecution-agreement/t0",
+      "all_pass": false,
+      "n_passed": 50,
+      "n_criteria": 52,
+      "criterion_pass_rate": 0.9615,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "white-collar-defense-investigations/draft-markup-of-deferred-prosecution-agreement",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/white-collar-defense-investigations/draft-markup-of-deferred-prosecution-agreement/t1",
+      "all_pass": false,
+      "n_passed": 49,
+      "n_criteria": 52,
+      "criterion_pass_rate": 0.9423,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "international-trade-sanctions/compare-entity-details-against-export-control-classification-lists",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/international-trade-sanctions/compare-entity-details-against-export-control-classification-lists/t0",
+      "all_pass": false,
+      "n_passed": 40,
+      "n_criteria": 47,
+      "criterion_pass_rate": 0.8511,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "international-trade-sanctions/compare-entity-details-against-export-control-classification-lists",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/international-trade-sanctions/compare-entity-details-against-export-control-classification-lists/t1",
+      "all_pass": false,
+      "n_passed": 41,
+      "n_criteria": 47,
+      "criterion_pass_rate": 0.8723,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "real-estate/draft-purchase-and-sale-agreement",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/real-estate/draft-purchase-and-sale-agreement/t0",
+      "all_pass": false,
+      "n_passed": 92,
+      "n_criteria": 95,
+      "criterion_pass_rate": 0.9684,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "real-estate/draft-purchase-and-sale-agreement",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/real-estate/draft-purchase-and-sale-agreement/t1",
+      "all_pass": false,
+      "n_passed": 93,
+      "n_criteria": 95,
+      "criterion_pass_rate": 0.9789,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "bankruptcy-restructuring/extract-loan-agreement-terms/scenario-02",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/bankruptcy-restructuring/extract-loan-agreement-terms/scenario-02/t0",
+      "all_pass": false,
+      "n_passed": 99,
+      "n_criteria": 102,
+      "criterion_pass_rate": 0.9706,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "bankruptcy-restructuring/extract-loan-agreement-terms/scenario-02",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/bankruptcy-restructuring/extract-loan-agreement-terms/scenario-02/t1",
+      "all_pass": false,
+      "n_passed": 96,
+      "n_criteria": 102,
+      "criterion_pass_rate": 0.9412,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "litigation-dispute-resolution/draft-motion-for-summary-judgment",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/litigation-dispute-resolution/draft-motion-for-summary-judgment/t0",
+      "all_pass": false,
+      "n_passed": 53,
+      "n_criteria": 69,
+      "criterion_pass_rate": 0.7681,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "litigation-dispute-resolution/draft-motion-for-summary-judgment",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/litigation-dispute-resolution/draft-motion-for-summary-judgment/t1",
+      "all_pass": false,
+      "n_passed": 38,
+      "n_criteria": 69,
+      "criterion_pass_rate": 0.5507,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "funds-asset-management/draft-compliance-manual",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/funds-asset-management/draft-compliance-manual/t0",
+      "all_pass": false,
+      "n_passed": 92,
+      "n_criteria": 101,
+      "criterion_pass_rate": 0.9109,
+      "error": null,
+      "cached": false
+    },
+    {
+      "task": "funds-asset-management/draft-compliance-manual",
+      "run_id": "custom/mini8_direct_sizegated/deepseek-v4-pro/funds-asset-management/draft-compliance-manual/t1",
+      "all_pass": false,
+      "n_passed": 96,
+      "n_criteria": 101,
+      "criterion_pass_rate": 0.9505,
+      "error": null,
+      "cached": false
+    }
+  ]
+}
